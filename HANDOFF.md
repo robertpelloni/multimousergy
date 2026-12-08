@@ -1,4 +1,55 @@
-# NetMux Session Handoff - v0.1.99-alpha
+# NetMux Session Handoff - v0.1.113-alpha
+
+## Session Summary (2026-12-08, v0.1.108-alpha -> v0.1.113-alpha)
+
+### What landed (all committed + pushed, build green, 63 tests)
+- **Auto-update arc completed end-to-end**: `UpdateFeedBuilder` (generates the manifest + delta/full
+  artifacts from old+new build contents) and `UpdateManifest::Serialize`/`Deserialize` (robust
+  length-prefixed wire form so the feed can be hosted + downloaded + parsed over HTTP). Full loop:
+  `DeltaPatcher` -> `UpdateManifest` -> `UpdatePlanner` -> `UpdateInstaller` -> `UpdateFeedBuilder` ->
+  serialize -> host -> client `Deserialize` -> plan -> install. **Only external hosting of the
+  artifacts remains.** Tests: `test_update_feed_builder` (15) + `test_update_manifest_wire` (17).
+- **Whiteboard network sync** (`WhiteboardSync` codec + `WhiteboardStroke` packet + framework wiring
+  via `WBPOINT/WBEND/WBCLEAR`): the last orphaned model; strokes sync across peers via
+  `ApplyRemoteStroke` (author = authenticated peer, never the payload). Test: `test_whiteboard_sync` (14).
+- **Windows Service Mode** (`WindowsService` SCM integration + CLI dispatch `install|uninstall|start|
+  stop|status|run|console` in `main.cpp`): hosts the framework loop as an auto-start Session-0
+  service. Pure argv->action core tested (`test_windows_service_args`, 13). Live install needs admin.
+- **VoiceOverlay core** (`VoiceOverlay` focus-region voice binding + `AudioRingBuffer` bounded
+  capture buffer): distinct from the continuous spatial-audio pan; `test_voice_overlay` (22).
+  WASAPI capture + overlay rendering remain (need live mic + UI).
+- **All 6 previously-orphaned models wired live** (ClipboardHistory, SessionRecorder, CommandPalette,
+  CursorTheme, DragDropSession/Transfer, Whiteboard) - the tested-but-dead-code gap is closed.
+- **UI + docs**: `Session Commands` card in the Electron dashboard (generic `send-command` IPC
+  dispatcher + Help/Record/ClearHistory/ClearWhiteboard/CancelDrag buttons); README rewritten to
+  reality + full **IPC command reference**; DEPLOY.md (drivers/service-mode/tests); MEMORY.md +
+  IDEAS.md refreshed. Version governance v0.1.108 -> v0.1.113.
+
+### Key lessons this session (non-obvious)
+- **Stale-blocker pattern (NEW, recurring this session)**: the push-only LSP session cache
+  **re-reports already-fixed symbols** (e.g. the `m_rollackVersion` typo kept being flagged at
+  L187/L224 *after* it was fixed to `m_rollbackVersion`). Verification order that works:
+  (1) `grep` the exact symbol, (2) **compile** - an undeclared-identifier/no-member is a hard
+  compile error, so `BUILD_OK` is definitive proof it's fixed, (3) run tests. Don't re-edit correct
+  code because a stale cache says otherwise.
+- **Build is ground truth** (see prior entry): phantom "No such file" LSP errors, `typos:unknown`
+  on `AIMD` (Additive Increase Multiplicative Decrease - real term), `*-silent (diagnostics
+  incomplete)` artifacts are all known false-positives. Only act on a diagnostic you can confirm
+  against the file + a compile.
+- **Real bugs caught this session** (verified, not noise): the `m_rollackVersion` typo (broke the
+  build), a miscounted test `total` (caught by the fail-hard `okCount`/`total` counter), an unused
+  `<map>` include needed by the .cpp not the .header, and unused `event` params + a ternary-as-
+  statement in `ui/main.js`.
+
+### External gates (do NOT try to fake these - need real targets)
+1. Interception driver: `install-interception.exe` (admin + reboot) on a Windows target.
+2. Cross-platform uinput/CGEvent + DesktopCapture: Linux/macOS hosts.
+3. WASAPI mic capture + overlay rendering: live mic + running Electron session.
+4. Auto-update feed hosting: a real URL/endpoint to serve the generated artifacts + downloader wiring.
+
+---
+
+# Prior Handoff - v0.1.99-alpha
 
 ## Session Summary (2026-12-08, v0.1.96-alpha -> v0.1.99-alpha)
 
