@@ -1,6 +1,48 @@
 #include "UpdateManifest.hpp"
 #include <cctype>
 #include <cstdlib>
+#include <cstdint>
+#include <cstring>
+
+// --- Wire-form helpers (length-prefixed, little-endian) ---
+// The manifest travels from a feed to a client, so decoding must be strictly bounds-checked:
+// every length is validated against the remaining bytes and a sane cap before use, so a
+// hostile/corrupt blob can't cause an over-read or an unbounded allocation.
+namespace {
+    // Upper bound on any single length-prefixed field and on the file count. Generous for
+    // real manifests (paths < 4096, at most a few thousand files) but blocks absurd allocs.
+    constexpr uint32_t kMaxFieldBytes = 4096;
+    constexpr uint32_t kMaxFiles = 10000;
+
+    void PutU32(std::string& out, uint32_t v) {
+        char b[4] = { (char)(v & 0xFF), (char)((v >> 8) & 0xFF),
+                      (char)((v >> 16) & 0xFF), (char)((v >> 24) & 0xFF) };
+        out.append(b, 4);
+    }
+    void PutStr(std::string& out, const std::string& s) {
+        PutU32(out, (uint32_t)s.size());
+        out.append(s);
+    }
+    // Reads a u32 at `off`, advancing it. Returns false if fewer than 4 bytes remain.
+    bool GetU32(const std::string& in, size_t& off, uint32_t& v) {
+        if (off + 4 > in.size()) return false;
+        v = (uint8_t)in[off] | ((uint8_t)in[off + 1] << 8)
+          | ((uint8_t)in[off + 2] << 16) | ((uint8_t)in[off + 3] << 24);
+        off += 4;
+        return true;
+    }
+    // Reads a length-prefixed string. Validates the declared length against remaining bytes
+    // and the field cap before copying. Returns false on truncation/oversize.
+    bool GetStr(const std::string& in, size_t& off, std::string& s) {
+        uint32_t len = 0;
+        if (!GetU32(in, off, len)) return false;
+        if (len > kMaxFieldBytes) return false;
+        if (off + len > in.size()) return false;
+        s.assign(in.data() + off, len);
+        off += len;
+        return true;
+    }
+}
 
 bool UpdateManifest::IsHex(const std::string& s, size_t expectedLen) {
     if (expectedLen != 0 && s.size() != expectedLen) {
@@ -135,4 +177,51 @@ bool UpdateManifest::IsUpgradeOver(const std::string& currentVersion) const {
         return false;
     }
     return CompareVersions(m_version, currentVersion) > 0;
+}
+
+std::string UpdateManifest::Serialize() const {
+    // Layout: version, rollbackVersion, u32 fileCount, then per-file (targetPath, sha256Hex,
+    // deltaFrom), each length-prefixed. Deterministic and byte-exact on round-trip.
+    std::string out;
+    PutStr(out, m_version);
+    PutStr(out, m_rollbackVersion);
+    PutU32(out, (uint32_t)m_files.size());
+    for (const auto& f : m_files) {
+        PutStr(out, f.targetPath);
+        PutStr(out, f.sha256Hex);
+        PutStr(out, f.deltaFrom);
+    }
+    return out;
+}
+
+UpdateManifest UpdateManifest::Deserialize(const std::string& blob, bool* ok) {
+    UpdateManifest m;
+    if (ok) *ok = false;
+
+    size_t off = 0;
+    std::string version, rollback;
+    if (!GetStr(blob, off, version)) return m;
+    if (!GetStr(blob, off, rollback)) return m;
+
+    uint32_t fileCount = 0;
+    if (!GetU32(blob, off, fileCount)) return m;
+    if (fileCount > kMaxFiles) return m;
+
+    for (uint32_t i = 0; i < fileCount; ++i) {
+        FileEntry f;
+        if (!GetStr(blob, off, f.targetPath)) return m;
+        if (!GetStr(blob, off, f.sha256Hex)) return m;
+        if (!GetStr(blob, off, f.deltaFrom)) return m;
+        // AddFile enforces the non-empty-targetPath invariant; a blank path means the blob
+        // is malformed, so reject the whole thing rather than silently dropping a file.
+        if (!m.AddFile(f)) return m;
+    }
+
+    // No trailing garbage: a valid blob must be fully consumed.
+    if (off != blob.size()) return m;
+
+    m.m_version = version;
+    m.m_rollbackVersion = rollback;
+    if (ok) *ok = true;
+    return m;
 }

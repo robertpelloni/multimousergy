@@ -71,6 +71,17 @@ public:
     // True if this manifest is a strict upgrade over `currentVersion`.
     bool IsUpgradeOver(const std::string& currentVersion) const;
 
+    // --- Wire form (transport-agnostic; caller frames it) ---
+    // Serializes the manifest (version, rollback, file list) to a compact self-describing blob
+    // a feed can host and a client can download + parse. Length-prefixed strings, so arbitrary
+    // field bytes are unambiguous (no delimiter injection). Round-trips exactly with
+    // Deserialize for any manifest. Matches DeltaPatcher::Serialize's shape by design.
+    std::string Serialize() const;
+    // Reconstructs a manifest from a Serialize() blob. Sets ok=false (and returns an empty
+    // manifest) on truncated, oversized, or otherwise malformed input; never reads past the
+    // buffer or over-allocates. The caller then applies IsValid() to decide installability.
+    static UpdateManifest Deserialize(const std::string& blob, bool* ok = nullptr);
+
 private:
     std::string m_version;
     std::string m_rollbackVersion;

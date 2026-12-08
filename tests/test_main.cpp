@@ -1116,6 +1116,81 @@ void test_voice_overlay() {
     std::cout << "test_voice_overlay passed!" << std::endl;
 }
 
+void test_update_manifest_wire() {
+    // Round-trip + defensive decode of the manifest wire form (Serialize/Deserialize). This is
+    // what a feed hosts and a client downloads, so a byte mismatch or a lenient decode would
+    // either break updates or let a hostile feed corrupt the install plan. Locks both.
+    std::cout << "Testing UpdateManifest wire serialization..." << std::endl;
+    int okCount = 0;
+    const int total = 17;
+
+    // Round-trip a two-file manifest byte-exactly.
+    {
+        UpdateManifest m;
+        m.SetVersion("1.1.0");
+        m.SetRollbackVersion("1.0.0");
+        m.AddFile({ "bin/app.bin", std::string(64, 'a'), "1.0.0" });
+        m.AddFile({ "docs/readme", std::string(64, 'b'), "" });
+        std::string blob = m.Serialize();
+        bool ok = false;
+        UpdateManifest r = UpdateManifest::Deserialize(blob, &ok);
+        if (ok) ++okCount;
+        if (r.Version() == "1.1.0") ++okCount;
+        if (r.RollbackVersion() == "1.0.0") ++okCount;
+        if (r.Files().size() == 2) ++okCount;
+        if (r.Files()[0].targetPath == "bin/app.bin") ++okCount;
+        if (r.Files()[0].sha256Hex == std::string(64, 'a')) ++okCount;
+        if (r.Files()[0].deltaFrom == "1.0.0") ++okCount;
+        if (r.Files()[1].targetPath == "docs/readme") ++okCount;
+        if (r.Files()[1].sha256Hex == std::string(64, 'b')) ++okCount;
+        if (r.Files()[1].deltaFrom == "") ++okCount;
+    }
+    // Empty (zero-file) manifest still round-trips its fields (IsValid() is a separate gate).
+    {
+        UpdateManifest m;
+        m.SetVersion("2.0.0");
+        std::string blob = m.Serialize();
+        bool ok = false;
+        UpdateManifest r = UpdateManifest::Deserialize(blob, &ok);
+        if (ok) ++okCount;
+        if (r.Version() == "2.0.0") ++okCount;
+        if (r.Files().empty()) ++okCount;
+    }
+    // Defensive decode: truncation, oversize length, trailing garbage, and a truncated file
+    // record must all be refused (no over-read, no blind alloc, no smuggled bytes).
+    {
+        UpdateManifest m;
+        m.SetVersion("1.0.0");
+        m.AddFile({ "a.bin", std::string(64, 'c'), "" });
+        std::string blob = m.Serialize();
+        bool ok = true;
+        UpdateManifest::Deserialize(blob.substr(0, blob.size() - 1), &ok);   // truncated tail
+        if (!ok) ++okCount;
+
+        std::string bad = blob;
+        bad[0] = (char)0xFF; bad[1] = (char)0xFF; bad[2] = (char)0xFF; bad[3] = (char)0xFF;
+        UpdateManifest::Deserialize(bad, &ok);                              // oversized length
+        if (!ok) ++okCount;
+
+        std::string trail = blob;
+        trail.push_back(0);
+        UpdateManifest::Deserialize(trail, &ok);                            // trailing garbage
+        if (!ok) ++okCount;
+
+        // Hand-crafted: version="", rollback="", fileCount=1, then nothing -> truncated record.
+        std::string stub("\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00", 12);
+        UpdateManifest::Deserialize(stub, &ok);
+        if (!ok) ++okCount;
+    }
+
+    std::cout << "UpdateManifest wire: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: UpdateManifest wire check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_manifest_wire passed!" << std::endl;
+}
+
 void test_update_feed_builder() {
     // End-to-end auto-update closure: feed generation -> plan -> install reproduces the new
     // contents exactly. This is the round-trip that proves the server side (feed) and client
@@ -2385,6 +2460,7 @@ int main() {
     test_drag_drop_session();
     test_autoupdate_pipeline();
     test_update_installer();
+    test_update_manifest_wire();
     test_update_feed_builder();
     test_voice_overlay();
     test_whiteboard_sync();
