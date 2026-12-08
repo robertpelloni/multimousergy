@@ -1,5 +1,12 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.97-alpha] - 2026-12-08
+### Added
+- **Bandwidth-adaptive bitrate (AIMD)** leveraging the existing H.264 MFT `ICodecAPI` hooks:
+  - `VideoEncoder::SetBitrate()`: runtime rate retune via `CODECAPI_AVEncCommonMeanBitRate` without an encoder restart (no dropped frames / quality spike); mirrors `MF_MT_AVG_BITRATE` for downstream consistency; clamps to `[0.25 Mbps, 20 Mbps]`.
+  - `VideoEncoder::RecommendBitrate()`: pure AIMD congestion-control decision (multiplicative decrease on loss > 2% or RTT > 150 ms, severity-scaled; additive increase on clean conditions). Platform-independent and unit-testable; NaN/negative-input hardened. Cross-platform CI stub included.
+  - `test_adaptive_bitrate_recommendation`: 6 assertions covering grow/shrink bounds, monotonic severity, clamping, and garbage-input hardening.
+
 ## [0.1.96-alpha] - 2026-12-08
 ### Added
 - **Prometheus `/metrics` telemetry export** (`GET /metrics` on TelemetryServer, text exposition format v0.0.4): `NetMuxFramework::GetPrometheusMetrics()` renders gauges/counters from the same SyncModule/FileTransferEngine state as `GetTelemetryJSON()` (single source of truth). Metrics: `netmux_peers_connected`, `netmux_peer_cursor_x/y`, `netmux_peer_latency_ms`, `netmux_peer_drift`, `netmux_peer_corrections_total` (counter), `netmux_peer_selecting`, `netmux_peer_conflict_blocked`, `netmux_transfers_active`, `netmux_transfer_progress_ratio`, `netmux_transfer_complete`. Peer/transfer id as labels; booleans as 0/1 gauges. Wire-compatible with Prometheus and OpenTelemetry collectors.

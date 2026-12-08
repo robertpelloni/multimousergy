@@ -23,7 +23,7 @@
 - **Shared Clipboard History**: Persistent clipboard ring with search, synced across all peers.
 - **Remote Command Palette**: Ctrl+Shift+P style command interface to trigger actions on any connected peer.
 - **Session Recording & Replay**: Record cursor movements + interactions for debugging and demo videos.
-- **Bandwidth Adaptive Codec**: Dynamic H.264 bitrate/scale switching based on network conditions (already have CodecAPI hooks).
+- **Bandwidth Adaptive Codec**: Dynamic H.264 bitrate/scale switching based on network conditions (already have CodecAPI hooks). — **DELIVERED (2026-12-08, v0.1.97-alpha)**: `VideoEncoder::SetBitrate()` (runtime ICodecAPI retune, no restart) + `VideoEncoder::RecommendBitrate()` (pure AIMD congestion control, severity-scaled, NaN-hardened). Unit-tested.
 - **Peer-to-Peer Filesystem Mount**: Mount remote peer's directory as local drive via the network cursor tunnel.
 - **Multi-User Whiteboard**: Collaborative drawing layer on top of the existing selection/interaction sync.
 
