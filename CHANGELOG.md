@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.104-alpha] - 2026-12-08
+
+### Added
+
+- **Update Manifest (auto-update manifest layer)** (`UpdateManifest` class): the versioned "what" descriptor above `DeltaPatcher`'s "how" — semantic-ish version (MAJOR.MINOR.PATCH[-PRERELEASE]), file entries (target path + optional SHA-256 hex + delta-from version), rollback marker. Pure and transport-agnostic (no filesystem/network/installer), unit-testable in isolation. Version ordering is numeric per-part (0.1.9 < 0.1.10) and SemVer prerelease-aware (1.0.0-alpha < 1.0.0); invalid versions sort below valid ones so a corrupt manifest never wins an upgrade. Total validation: empty/malformed version, no files, empty targetPath, or non-64-hex hash all reject (blank hash = unverified, allowed). `IsUpgradeOver` = valid AND strictly newer. `test_update_manifest`: 19 assertions covering version parsing (valid + 4 malformed), numeric ordering, SemVer prerelease, manifest validation, hash handling, empty-path rejection, and upgrade comparison.
+
 ## [0.1.103-alpha] - 2026-12-08
 
 ### Added
