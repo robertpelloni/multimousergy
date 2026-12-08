@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.106-alpha] - 2026-12-08
+
+### Added
+
+- **File Drag-and-Drop** (`DragDropSession` class): state machine for dragging files onto a remote peer's cursor (Idle → Dragging → Hovering → Dropped/Cancelled). Explicit enum states make impossible combinations unrepresentable; a drag carries multiple source paths; `Move` tracks cursor + target peer (0 = empty space); `Drop` succeeds only while Hovering a real peer with files (dropping on empty space is not a transfer); `Cancel` aborts; `Reset` recycles. Coordinates are normalized 0..65535 (SyncModule's shared space) so hover targeting works across resolution/DPI mixes. Transport-agnostic, no rendering/network/filesystem — `FileTransferEngine` owns byte movement once a drop resolves. `test_drag_drop_session`: 16 assertions covering the full lifecycle and transition guards.
+
 ## [0.1.105-alpha] - 2026-12-08
 
 ### Added
