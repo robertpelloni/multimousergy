@@ -471,7 +471,7 @@
                 <span id="statusLabel">Offline</span>
             </div>
             <button class="btn-secondary" id="saveCfgBtn" onclick="saveActiveConfig()" title="Save all configuration values to netmux.cfg for persistent storage.">Save Config</button>
-            <button class="btn-secondary" onclick="quitApplication()">Exit App</button>
+            <button class="btn-secondary" onclick="quitApplication()" title="Close the dashboard and stop the NetMux framework cleanly.">Exit App</button>
         </div>
     </header>
 
@@ -494,37 +494,37 @@
                 <div class="form-row" id="remoteIpGroup">
                     <div class="form-col">
                         <label for="remoteIp">Host IP Address <span class="tooltip-tag" data-tooltip="The target server's IPv4 address.">?</span></label>
-                        <input type="text" id="remoteIp" value="127.0.0.1">
+                        <input type="text" id="remoteIp" value="127.0.0.1" title="IP address of the remote peer to connect to. Use 127.0.0.1 for a local loopback test on this machine.">
                     </div>
                     <div class="form-col" style="flex: 0.5;">
                         <label for="port">Port <span class="tooltip-tag" data-tooltip="UDP tracking & TCP state port (default 5555).">?</span></label>
-                        <input type="number" id="port" value="5555">
+                        <input type="number" id="port" value="5555" title="UDP/TCP port the peer listens on. Both machines must use the same port and be reachable through the firewall.">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-col">
                         <label for="displayName">Friendly Display Name <span class="tooltip-tag" data-tooltip="Workstation label visible to network peers.">?</span></label>
-                        <input type="text" id="displayName" value="Primary-PC">
+                        <input type="text" id="displayName" value="Primary-PC" title="Friendly name for this machine, shown to remote peers and in the telemetry dashboard.">
                     </div>
                     <div class="form-col">
                         <label for="securityKey">Security Key (PSK) <span class="tooltip-tag" data-tooltip="Pre-shared key for SHA-256 challenge-response mutual authentication.">?</span></label>
-                        <input type="password" id="securityKey" placeholder="Optional security key">
+                        <input type="password" id="securityKey" placeholder="Optional security key" title="Optional shared secret used to authenticate this peer before any input is accepted. Leave empty for an open (unauthenticated) session.">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-col">
                         <label for="sessionName">Session Name <span class="tooltip-tag" data-tooltip="Session name for multi-client discovery.">?</span></label>
-                        <input type="text" id="sessionName" value="DefaultSession">
+                        <input type="text" id="sessionName" value="DefaultSession" title="Logical session name. Peers only sync if their session names match, so this scopes a collaboration.">
                     </div>
                     <div class="form-col">
                         <label for="groupName">Group Name <span class="tooltip-tag" data-tooltip="Team or tenant isolation group name.">?</span></label>
-                        <input type="text" id="groupName" value="DefaultGroup">
+                        <input type="text" id="groupName" value="DefaultGroup" title="Tenant / team grouping name. Cursors and shared state stay isolated between different groups on the same network.">
                     </div>
                     <div class="form-col" style="flex: 0.4;">
                         <label for="groupId">Group ID <span class="tooltip-tag" data-tooltip="Numeric ID matching peers in the same team.">?</span></label>
-                        <input type="number" id="groupId" value="0">
+                        <input type="number" id="groupId" value="0" title="Numeric tenant id used for driver handle isolation (group 0 = single-user/no isolation). Keeps independent teams from cross-interacting.">
                     </div>
                 </div>
 
@@ -545,20 +545,20 @@
                         <label>Edge Orientation</label>
                         <div style="display: flex; gap: 14px; margin-top: 4px;">
                             <label class="checkbox-label">
-                                <input type="radio" name="boundaryEdge" id="edgeLeft" value="left" checked onchange="updateBoundaryVisual()"> Left Edge
+                                <input type="radio" name="boundaryEdge" id="edgeLeft" value="left" checked onchange="updateBoundaryVisual()" title="Cursor transitions to the next peer when it reaches the left screen edge."> Left Edge
                              <span class="tooltip-tag" data-tooltip="Cursor hops to the left edge monitor.">?</span></label>
                             <label class="checkbox-label">
-                                <input type="radio" name="boundaryEdge" id="edgeRight" value="right" onchange="updateBoundaryVisual()"> Right Edge
+                                <input type="radio" name="boundaryEdge" id="edgeRight" value="right" onchange="updateBoundaryVisual()" title="Cursor transitions to the next peer when it reaches the right screen edge."> Right Edge
                              <span class="tooltip-tag" data-tooltip="Cursor hops to the right edge monitor.">?</span></label>
                         </div>
                     </div>
                     <div class="form-col">
                         <label for="boundaryX">Trigger X <span class="tooltip-tag" data-tooltip="Boundary threshold X coordinate.">?</span></label>
-                        <input type="number" id="boundaryX" value="1919" oninput="updateBoundaryVisual()">
+                        <input type="number" id="boundaryX" value="1919" oninput="updateBoundaryVisual()" title="X coordinate (pixels) of the screen boundary where the cursor crosses to the next peer.">
                     </div>
                     <div class="form-col">
                         <label for="boundaryY">Trigger Y <span class="tooltip-tag" data-tooltip="Boundary threshold Y coordinate.">?</span></label>
-                        <input type="number" id="boundaryY" value="0">
+                        <input type="number" id="boundaryY" value="0" title="Y coordinate (pixels) of the screen boundary crossing point (0 = top edge).">
                     </div>
                 </div>
 
@@ -576,7 +576,7 @@
                 <div class="form-row">
                     <div class="form-col">
                         <label for="driverType">Virtual HID Driver <span class="tooltip-tag" data-tooltip="Kernel-level injection: ViGEmBus (Win), Interception (Win), or evdev/uinput (Linux).">?</span></label>
-                        <select id="driverType">
+                        <select id="driverType" title="Input injection backend: ViGEmBus (virtual gamepad/HID), Interception (kernel-level mouse/keyboard), or Stub (no real driver - safe fallback when no driver is installed).">
                             <option value="2">Auto-Detect Recommended</option>
                             <option value="1">ViGEmBus (Virtual USB Mouse)</option>
                             <option value="0">Interception Driver</option>
@@ -584,7 +584,7 @@
                     </div>
                     <div class="form-col">
                         <label for="cursorScale">Cursor Scale Factor <span class="tooltip-tag" data-tooltip="Visual scale factor for the remote cursor overlay (1.0 = native size).">?</span></label>
-                        <input type="number" id="cursorScale" value="1.0" step="0.1" min="0.5" max="3.0">
+                        <input type="number" id="cursorScale" value="1.0" step="0.1" min="0.5" max="3.0" title="Visual scale of the remote cursor overlay (0.5x to 3.0x). Cosmetic only; does not change input sensitivity.">
                     </div>
                 </div>
 
@@ -608,7 +608,7 @@
                 <div class="form-row">
                     <div class="form-col">
                         <label for="cursorTheme">Custom BMP Cursor Theme <span class="tooltip-tag" data-tooltip="Optional path to custom 32x32 BMP sprite texture for cursor rendering.">?</span></label>
-                        <input type="text" id="cursorTheme" placeholder="Leave empty for default">
+                        <input type="text" id="cursorTheme" placeholder="Leave empty for default" title="Named cursor theme (skin) for the overlay. Leave empty to use the built-in default; themes are defined in CursorTheme.">
                     </div>
                 </div>
             </div>
@@ -620,26 +620,26 @@
                 </div>
 
                 <label class="checkbox-label">
-                    <input type="checkbox" id="useD3D11" checked> Enable D3D11 Spatial Viewport & DXGI Duplication
+                    <input type="checkbox" id="useD3D11" checked title="Hardware-accelerated D3D11 overlay + DXGI desktop duplication. Uncheck to fall back to the GDI overlay (lower performance, wider compatibility)."> Enable D3D11 Spatial Viewport & DXGI Duplication
                     <span class="tooltip-tag" data-tooltip="Activates hardware accelerated 3D composition with smooth camera lerping and desktop mirroring.">?</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="spatialMode" checked> 3D Matrix Boundary Transitions
+                    <input type="checkbox" id="spatialMode" checked title="Smooth 3D matrix pan/zoom transitions at screen boundaries instead of an instant jump. Purely visual, no effect on input routing."> 3D Matrix Boundary Transitions
                     <span class="tooltip-tag" data-tooltip="Zooms and pans the camera smoothly when moving between local and remote screens.">?</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="enableAudio" checked> Enable Spatial Audio Channel
+                    <input type="checkbox" id="enableAudio" checked title="Spatial audio channel: peer audio is panned by cursor position (constant-power). Distinct from the voice-overlay focus-region binding."> Enable Spatial Audio Channel
                     <span class="tooltip-tag" data-tooltip="Streams low-latency directional spatial voice chat bound to cursor focus areas.">?</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="enableWebcam"> Enable Peer Webcam Video Stream
+                    <input type="checkbox" id="enableWebcam" title="Stream this peer's webcam to collaborators over the WebRTC-style media pipeline (H.264). Off by default to save bandwidth."> Enable Peer Webcam Video Stream
                     <span class="tooltip-tag" data-tooltip="Captures local webcam video and renders remote peer streams as spatial 3D picture-in-picture panels.">?</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="autoConnect" checked> Auto-Connect on Startup
+                    <input type="checkbox" id="autoConnect" checked title="Connect to the configured peer automatically on startup, using the address and port set above."> Auto-Connect on Startup
                  <span class="tooltip-tag" data-tooltip="Automatically connect to the configured remote host on startup.">?</span></label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="startMinimized"> Start Minimized to System Tray
+                    <input type="checkbox" id="startMinimized" title="Start the app hidden in the system tray instead of opening the dashboard window."> Start Minimized to System Tray
                  <span class="tooltip-tag" data-tooltip="Launch the application minimized to the system tray.">?</span></label>
             </div>
 
@@ -686,7 +686,7 @@
             <div class="minimap-card">
                 <div class="card-header">
                     <span class="card-title">Live Spatial Multi-Peer Minimap <span class="tooltip-tag" data-tooltip="Real-time multi-cursor coordinates, active focus ownership, and selection boxes.">?</span></span>
-                    <button class="btn-secondary" onclick="clearMinimap()">Clear Canvas</button>
+                    <button class="btn-secondary" onclick="clearMinimap()" title="Clear all peer markers and trails drawn on the spatial minimap canvas.">Clear Canvas</button>
                 </div>
                 <div class="minimap-wrapper">
                     <canvas id="minimap" width="560" height="260"></canvas>
@@ -704,7 +704,7 @@
                 <div class="card-header">
                     <span class="card-title">Diagnostics & Network Stream <span class="tooltip-tag" data-tooltip="Live framework output, telemetry messages, and packet sync errors.">?</span></span>
                     <div style="display: flex; gap: 6px;">
-                        <button class="btn-secondary" onclick="clearLogs()">Clear</button>
+                        <button class="btn-secondary" onclick="clearLogs()" title="Clear the visible telemetry / event log. Does not affect the recorded session history.">Clear</button>
                     </div>
                 </div>
                 <div class="log-box" id="logBox"></div>
