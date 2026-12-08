@@ -11,3 +11,24 @@
 - **Dynamic Resolution Scaling**: Automatic scaling of normalized coordinates based on monitor DPI and peer resolution changes.
 - **Voice Overlay**: Integrated voice chat bound to cursor focus areas for remote collaboration.
 - **VR/AR Extension**: Projecting network cursors into 3D space for spatial computing environments.
+
+## Aggressive Expansion Ideas (2026-12-07)
+
+### Architecture Pivots
+- **WebGPU Overlay Backend**: Replace D3D11 with WebGPU for cross-platform GPU-accelerated overlay (Windows/Linux/macOS from single codebase).
+- **QUIC Transport**: Replace custom UDP/TCP hybrid with QUIC (msquic) for built-in multiplexing, encryption, and connection migration.
+- **eBPF Input Capture (Linux)**: Kernel-level input interception without root, replacing evdev/X11 grab.
+
+### Feature Expansions
+- **Shared Clipboard History**: Persistent clipboard ring with search, synced across all peers.
+- **Remote Command Palette**: Ctrl+Shift+P style command interface to trigger actions on any connected peer.
+- **Session Recording & Replay**: Record cursor movements + interactions for debugging and demo videos.
+- **Bandwidth Adaptive Codec**: Dynamic H.264 bitrate/scale switching based on network conditions (already have CodecAPI hooks).
+- **Peer-to-Peer Filesystem Mount**: Mount remote peer's directory as local drive via the network cursor tunnel.
+- **Multi-User Whiteboard**: Collaborative drawing layer on top of the existing selection/interaction sync.
+
+### Operational
+- **Windows Service Mode**: Run as a background Windows service with tray management, auto-start on boot.
+- **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry — expose via local HTTP server).
+- **Auto-Update**: Delta patching via the existing file transfer chunking protocol.
+- **Telemetry Export**: Prometheus/OpenTelemetry metrics endpoint for the perf logs already being generated.
