@@ -41,6 +41,20 @@
   `<map>` include needed by the .cpp not the .header, and unused `event` params + a ternary-as-
   statement in `ui/main.js`.
 
+### Branch reconciliation (Section 2 / Executive Protocol, 2026-12-08)
+Reviewed all 5 remote branches (no local feature branches). **No merges were warranted; nothing
+lost** — all are either fully behind `main` (their work already integrated) or superseded:
+- `jules-14854883889989067132-dbf3fc2d`, `jules-14870789006794460373-80743749`,
+  `refactor-ui-network-stack-38122925983030876`, `dependabot/npm_and_yarn-...`: **0 unique commits**
+  vs `main` (0 ahead) — work already in `main`. Dependabot's `ui/package.json` bump is already applied.
+- `jules-implement-x11-frame-capture-7326937164353706536`: 1 unique commit (`282a7be`, 2026-07-24,
+  5 months stale) that claims "streaming SHA-256 validation" — but `main` already has that
+  (`AuthModule::UpdateHash/FinalizeHash/SHA256Context`, a more complete API) and the branch has
+  211 fewer code lines + deletes 100 lines of `test_file_transfer`. Merging it would **regress**
+  `main` (strips WebRTC/SpatialViewport that `main` deliberately matured). **Left unmerged by
+  design** ("prefer the most mature implementation"). If a future model finds real X11-capture
+  value here, cherry-pick surgically; do NOT merge the whole branch.
+
 ### External gates (do NOT try to fake these - need real targets)
 1. Interception driver: `install-interception.exe` (admin + reboot) on a Windows target.
 2. Cross-platform uinput/CGEvent + DesktopCapture: Linux/macOS hosts.
