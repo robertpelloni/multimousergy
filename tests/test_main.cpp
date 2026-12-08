@@ -13,10 +13,10 @@
 #include "WaylandPortalManager.hpp"
 #include "NetworkManager.hpp"
 #include "SyncModule.hpp"
-#include "ClipboardModule.hpp"
 #include "WebcamCapture.hpp"
 #include "VideoEncoder.hpp"
 #include "VideoDecoder.hpp"
+#include "ClipboardHistory.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -133,6 +133,60 @@ void test_adaptive_bitrate_recommendation() {
     assert(robust >= VideoEncoder::kMinBitrate && robust <= VideoEncoder::kMaxBitrate);
 
     std::cout << "test_adaptive_bitrate_recommendation passed!" << std::endl;
+}
+
+// Tests ClipboardHistory (shared clipboard ring with search), v0.1.98-alpha.
+// Exercises the ring semantics: capacity eviction, dedup bump-to-recent,
+// case-insensitive search, id stability, and removal/clear.
+void test_clipboard_history() {
+    std::cout << "Testing ClipboardHistory ring + search..." << std::endl;
+
+    ClipboardHistory hist(3);  // small capacity to test eviction
+    assert(hist.Empty());
+
+    // Basic push + most-recent-first ordering.
+    unsigned long long idA = hist.Push("alpha");
+    unsigned long long idB = hist.Push("beta");
+    assert(idA != 0 && idB != 0 && idB > idA);  // ids are monotonic
+    auto recent = hist.GetRecent();
+    assert(recent.size() == 2);
+    assert(recent[0].text == "beta");   // newest first
+    assert(recent[1].text == "alpha");
+
+    // Dedup: re-push existing text bumps it to most-recent, no duplicate.
+    unsigned long long idA2 = hist.Push("alpha");
+    assert(idA2 > idB);                  // id bumped to newest
+    assert(hist.Size() == 2);            // still 2, not 3
+    assert(hist.GetRecent()[0].text == "alpha");  // now most-recent
+
+    // Capacity eviction: fill past 3, oldest evicted.
+    hist.Push("gamma");
+    hist.Push("delta");   // ring is capacity 3 -> "beta" (oldest) evicted
+    assert(hist.Size() == 3);
+    assert(hist.Search("beta").empty());  // evicted
+    assert(!hist.Search("delta").empty());
+
+    // Case-insensitive substring search.
+    assert(!hist.Search("ALPHA").empty());   // case-insensitive
+    assert(!hist.Search("lph").empty());     // substring
+    assert(hist.Search("zzz").empty());      // no match
+
+    // GetById + Remove.
+    auto entry = hist.GetRecent(1);
+    unsigned long long topId = entry[0].id;
+    assert(!hist.GetById(topId).empty());
+    assert(hist.Remove(topId));
+    assert(hist.GetById(topId).empty());      // gone after remove
+    assert(!hist.Remove(topId));              // second remove fails
+
+    // Empty push ignored (returns 0, no entry).
+    assert(hist.Push("") == 0);
+
+    // Clear empties the ring.
+    hist.Clear();
+    assert(hist.Empty());
+
+    std::cout << "test_clipboard_history passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1159,6 +1213,7 @@ int main() {
     test_webcam_capture();
     test_video_codec_pipeline();
     test_adaptive_bitrate_recommendation();
+    test_clipboard_history();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();

@@ -33,6 +33,7 @@ set(LIB_SOURCES
     src/Logger.cpp
     src/FileTransferEngine.cpp
     src/ClipboardModule.cpp
+    src/ClipboardHistory.cpp
     src/D3D11Overlay.cpp
     src/AuthModule.cpp
     src/AuthService.cpp
