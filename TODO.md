@@ -83,7 +83,7 @@
 
 ## Next Steps (remaining real gaps)
 
-- [ ] Auto-update installer/apply step: execute an UpdatePlanner::Plan (write verified files, honor rollback). Pure core is done; needs real file I/O + atomic swap.
+- [ ] Auto-update feed: versioned manifest hosting (server-side) + wire to a download source. Full install arc (DeltaPatcher -> UpdateManifest -> UpdatePlanner -> UpdateInstaller) is done.
 - [ ] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start.
 - [ ] Voice Overlay: WASAPI audio capture/stream bound to cursor focus areas.
 - [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).

@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.108-alpha] - 2026-12-08
+
+### Added
+
+- **Update Installer (auto-update execute layer)** (`UpdateInstaller` class): completes the auto-update arc — `DeltaPatcher` (bytes) → `UpdateManifest` (what) → `UpdatePlanner` (how) → `UpdateInstaller` (do). Given a plan + payload bytes, resolves each file's final content (delta-apply or full-write), verifies every written file against the plan's expected SHA-256 **before** committing, and rolls back to the prior state on any failure (snapshot-based batch rollback — an aborted update is a no-op, never a half-written tree). Pure in-memory core (`ApplyToMap`, unit-testable via a `std::map` filesystem) + thin disk adapter (`ApplyToDisk`) reusing the same logic. `test_update_installer`: 12 assertions covering full-write+verify, invalid-plan rejection, hash-mismatch rollback, missing-payload rollback, delta-apply reconstruction, resolve-failure rollback, batch atomicity, no-op success, unverified write, and overwrite-restore.
+
 ## [0.1.107-alpha] - 2026-12-08
 
 ### Added
