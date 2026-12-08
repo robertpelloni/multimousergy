@@ -6,7 +6,7 @@
 #include "SyncModule.hpp"
 #include "ClipboardModule.hpp"
 #include "ClipboardHistory.hpp"
-#include "ConfigManager.hpp"
+#include "SessionRecorder.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
@@ -133,5 +133,9 @@ private:
     // peer attribution, so this is a session-wide history (ClipboardHistory::ClearPeerEntries
     // is the seam if per-peer tagging is added later).
     ClipboardHistory m_clipboardHistory;
+    // Session recorder: captures the outgoing interaction/packet stream while active so
+    // a session can be replayed deterministically (debugging + demo videos). Records at
+    // the Packet level (the wire format), controlled via the RECORD stdin command.
+    SessionRecorder m_sessionRecorder;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };

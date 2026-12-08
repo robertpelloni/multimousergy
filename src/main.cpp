@@ -8,6 +8,7 @@
 #include <iostream>
 #include <sstream>
 #include "NetMuxFramework.hpp"
+#include "ConfigManager.hpp"
 #include "SystemTray.hpp"
 
 #include <thread>

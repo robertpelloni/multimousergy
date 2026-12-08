@@ -490,6 +490,8 @@ std::string NetMuxFramework::GetTelemetryJSON() {
     oss << "],\"clipboardHistory\":{";
     oss << "\"count\":" << m_clipboardHistory.Size();
     oss << "\"capacity\":" << m_clipboardHistory.Capacity();
+    oss << "},\"sessionRecording\":{";
+    oss << "\"active\":" << (m_sessionRecorder.IsRecording() ? "true" : "false");
     oss << "}}";
     return oss.str();
 }
@@ -554,6 +556,29 @@ void NetMuxFramework::ProcessOutgoingPackets() {
         outPkt.groupId = m_settings.groupId;
         outPkt.sequenceNumber = m_sequenceCounter++;
         outPkt.localTimestamp = m_loopTimer.ElapsedMilliseconds();
+
+        // Session recording: capture the outgoing interaction stream while active so a
+        // session can be replayed deterministically (debugging + demo videos). Recorded
+        // at the Packet level (the wire format); timestamps are relative to Record start.
+        if (m_sessionRecorder.IsRecording()) {
+            SessionRecorder::Event ev{};
+            ev.timeOffsetSec = 0.0; // SessionRecorder timestamps relative to Start()
+            ev.senderId = outPkt.senderId;
+            ev.groupId = outPkt.groupId;
+            ev.sequenceNumber = outPkt.sequenceNumber;
+            ev.type = (int)outPkt.type;
+            ev.x = outPkt.x;
+            ev.y = outPkt.y;
+            ev.button = outPkt.button;
+            ev.down = outPkt.down;
+            ev.isSelecting = outPkt.isSelecting;
+            ev.selectionStartX = outPkt.selectionStartX;
+            ev.selectionStartY = outPkt.selectionStartY;
+            ev.wheelDelta = outPkt.wheelDelta;
+            ev.isHorizontalWheel = outPkt.isHorizontalWheel;
+            ev.dpiScale = outPkt.dpiScale;
+            m_sessionRecorder.Record(ev);
+        }
         
         // Always sync local state for rendering on our own overlay/minimap
         if (outPkt.type == NetMuxPacketType::AbsoluteMovement || outPkt.type == NetMuxPacketType::SelectionUpdate) {
@@ -1020,6 +1045,21 @@ void NetMuxFramework::ProcessStdinCommands() {
             }
             if (!filePath.empty()) {
                 QueueFileTransfer(filePath, targetPeer);
+            }
+        } else if (cmd == "RECORD") {
+            // Session recording control: "RECORD start" begins capturing the outgoing
+            // interaction stream; "RECORD stop" ends it. Replays are handled by
+            // SessionRecorder::Load for offline debugging/demo playback.
+            std::string action;
+            ss >> action;
+            if (action == "start") {
+                m_sessionRecorder.Start();
+                std::cout << "[SessionRecorder] recording started" << std::endl;
+            } else if (action == "stop") {
+                m_sessionRecorder.Stop();
+                std::cout << "[SessionRecorder] recording stopped" << std::endl;
+            } else {
+                std::cout << "[SessionRecorder] usage: RECORD start|stop" << std::endl;
             }
         }
     }
