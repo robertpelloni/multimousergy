@@ -11,6 +11,7 @@
 #include "WebRTCManager.hpp"
 #include "DesktopCapture.hpp"
 #include "SpatialViewport.hpp"
+#include "TelemetryServer.hpp"
 #include "Timer.hpp"
 #include <map>
 #include <queue>
@@ -46,6 +47,9 @@ public:
     FileTransferEngine& GetFileTransferEngine() { return m_fileTransfer; }
     void SetFileTransferDirectory(const std::string& dir) { m_fileTransfer.SetDestinationDirectory(dir); }
     bool IsRunning() const { return m_running; }
+    // Returns the current telemetry JSON (same format as stdout). Used by
+    // TelemetryServer to serve live dashboard data without duplicating logic.
+    std::string GetTelemetryJSON();
     bool QueueFileTransfer(const std::string& filePath, unsigned long long targetPeerId = 0);
     bool QueueBatchFileTransfer(const std::vector<std::string>& filePaths, unsigned long long targetPeerId = 0);
 
@@ -82,6 +86,7 @@ private:
     WebRTCManager m_webrtc;
     DesktopCapture m_capture;
     SpatialViewport m_spatialViewport;
+    TelemetryServer m_telemetryServer;
 #ifdef __linux__
     ClipboardModule m_clipboard{m_xDisplay};
 #else

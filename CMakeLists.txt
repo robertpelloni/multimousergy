@@ -40,6 +40,7 @@ set(LIB_SOURCES
     src/SpatialViewport.cpp
     src/WebcamCapture.cpp
     src/SystemTray.cpp
+    src/TelemetryServer.cpp
 )
 
 # Library

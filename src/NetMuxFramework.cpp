@@ -150,6 +150,10 @@ bool NetMuxFramework::Initialize(const AppSettings& settings) {
 
     if (settings.benchmarking) m_benchmarking = true;
 
+    // Start HTTP telemetry dashboard (localhost only, port 8377).
+    // Provides browser-based monitoring without Electron dependency.
+    m_telemetryServer.Start(8377, [this]() { return GetTelemetryJSON(); });
+
     m_running = true;
     return true;
 }
@@ -367,6 +371,50 @@ void NetMuxFramework::UpdateSessionMetadata(const std::string& name, unsigned in
     std::cout << "[Framework] Local session updated: " << name << " (Group: " << groupId << ")" << std::endl;
 }
 
+
+// Returns the current telemetry JSON. This is the single source of truth for
+// both stdout output (headless mode) and the HTTP dashboard (TelemetryServer).
+// Keeping one function prevents format drift between the two output paths.
+std::string NetMuxFramework::GetTelemetryJSON() {
+    std::ostringstream oss;
+    std::map<unsigned long long, PeerState> peers = m_sync.GetAllPeers();
+    oss << "{\"type\":\"telemetry\",\"peers\":[";
+    bool first = true;
+    for (auto& p : peers) {
+        if (p.first == m_localId) continue;
+        if (!first) oss << ",";
+        oss << "{\"id\":" << p.first
+            << ",\"x\":" << p.second.x
+            << ",\"y\":" << p.second.y
+            << ",\"latency\":" << p.second.latency
+            << ",\"isSelecting\":" << (p.second.isSelecting ? "true" : "false")
+            << ",\"isConflictBlocked\":" << (p.second.isConflictBlocked ? "true" : "false")
+            << ",\"selStartX\":" << p.second.selStartX
+            << ",\"selStartY\":" << p.second.selStartY
+            << ",\"drift\":" << p.second.drift
+            << ",\"corrections\":" << p.second.authoritativeCorrections
+            << ",\"groupId\":" << p.second.groupId
+            << "}";
+        first = false;
+    }
+    oss << "],\"transfers\":[";
+    auto activeTransfers = m_fileTransfer.GetActiveTransfers();
+    bool firstTx = true;
+    for (auto const& [tId, tStatus] : activeTransfers) {
+        if (!firstTx) oss << ",";
+        oss << "{\"id\":" << tId
+            << ",\"filename\":\"" << tStatus.filename << "\""
+            << ",\"progress\":" << tStatus.progress
+            << ",\"isComplete\":" << (tStatus.isComplete ? "true" : "false")
+            << ",\"isOutgoing\":" << (tStatus.isOutgoing ? "true" : "false")
+            << ",\"error\":" << static_cast<int>(tStatus.lastError)
+            << "}";
+        firstTx = false;
+    }
+    oss << "]}";
+    return oss.str();
+}
+
 void NetMuxFramework::Shutdown() {
     if (m_running) {
         m_running = false;
@@ -375,6 +423,7 @@ void NetMuxFramework::Shutdown() {
         Packet discPkt = { m_localId, m_settings.groupId, m_sequenceCounter++, 0.0, NetMuxPacketType::Disconnect, 0, 0, 0, false, false, 0, 0, 0, false, 0, 0, 1.0f, "", 0 };
         m_network.SendPacket(discPkt);
 
+        m_telemetryServer.Stop();
         m_input.Shutdown();
         m_driver.Shutdown();
         m_overlay.Shutdown();

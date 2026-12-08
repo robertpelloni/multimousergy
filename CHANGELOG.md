@@ -1,5 +1,14 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.94-alpha] - 2026-12-07
+### Added
+- HTTP Telemetry Dashboard at http://localhost:8377/ — live browser-based monitoring without Electron
+- GET /api/status returns JSON telemetry (same format as stdout)
+- Auto-refreshing HTML dashboard with peer table and file transfer progress
+- TelemetryServer class: lightweight localhost-only HTTP server with zero external dependencies
+- Single GetTelemetryJSON() source of truth for both stdout and HTTP output paths
+
+
 ## [0.1.93-alpha] - 2026-12-07
 ### Added
 - Full tooltip coverage: all 27 UI controls now have contextual help (label ? icons + title attributes)

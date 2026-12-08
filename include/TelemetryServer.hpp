@@ -1,0 +1,55 @@
+#pragma once
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
+
+#include <string>
+#include <thread>
+#include <atomic>
+#include <functional>
+#include <mutex>
+
+/**
+ * TelemetryServer - Lightweight HTTP server exposing live telemetry JSON.
+ *
+ * Runs on a dedicated thread, serving:
+ *   GET /         -> HTML dashboard page
+ *   GET /api/status -> JSON telemetry (same format as stdout)
+ *
+ * Why: The ui/index.html Electron webview requires Electron to run. This server
+ * provides a zero-dependency browser-accessible dashboard at http://localhost:PORT.
+ * The HTML page auto-refreshes via fetch() polling, giving live peer/transfer status.
+ *
+ * Design: Single-threaded accept loop with short-lived handler threads. Each request
+ * is trivial (read line, write response, close), so no keep-alive or pipelining needed.
+ * This keeps the server simple and avoids introducing a full HTTP library dependency.
+ */
+class TelemetryServer {
+public:
+    TelemetryServer();
+    ~TelemetryServer();
+
+    // Start listening on the given port. telemetryProvider is called per-request
+    // to get the current JSON status string (avoids stale cached data).
+    bool Start(int port, std::function<std::string()> telemetryProvider);
+    void Stop();
+
+    bool IsRunning() const { return m_running; }
+
+private:
+    void AcceptLoop();
+    void HandleClient(SOCKET client);
+
+    // Builds the HTML dashboard page (inlined single-file, no external assets).
+    std::string BuildDashboardHTML();
+
+    SOCKET m_listenSocket;
+    std::thread m_acceptThread;
+    std::atomic<bool> m_running;
+    std::function<std::string()> m_provider;
+    std::mutex m_providerMutex;
+};
