@@ -27,6 +27,7 @@
 #include "CommandPalette.hpp"
 #include "CursorTheme.hpp"
 #include "Whiteboard.hpp"
+#include "DeltaPatcher.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -480,6 +481,88 @@ void test_whiteboard() {
         std::exit(1);
     }
     std::cout << "test_whiteboard passed!" << std::endl;
+}
+
+void test_delta_patcher() {
+    std::cout << "Testing DeltaPatcher block-based delta encoding..." << std::endl;
+    int okCount = 0;
+    const int total = 14;
+
+    // Identical blobs -> patch applies to reproduce exactly (all-copy or empty).
+    std::string a(10000, 'A');
+    if (DeltaPatcher::RoundTrip(a, a)) ++okCount;
+
+    // Small edit in a large blob -> round-trips exactly.
+    std::string b = a;
+    b[5000] = 'Z';
+    if (DeltaPatcher::RoundTrip(a, b)) ++okCount;
+
+    // Appended data round-trips.
+    std::string c = a + "tail-payload-123";
+    if (DeltaPatcher::RoundTrip(a, c)) ++okCount;
+
+    // Completely different blobs round-trip.
+    std::string d(5000, 'Q');
+    if (DeltaPatcher::RoundTrip(a, d)) ++okCount;
+
+    // Empty old -> new (pure insert) round-trips.
+    if (DeltaPatcher::RoundTrip("", "brand new content here")) ++okCount;
+
+    // New empty -> patch applies to empty (delete-all).
+    if (DeltaPatcher::RoundTrip(a, "")) ++okCount;
+
+    // Custom block size round-trips.
+    std::string e = a;
+    e[100] = 'Y'; e[7000] = 'X';
+    if (DeltaPatcher::RoundTrip(a, e, 128)) ++okCount;
+
+    // A small edit produces a patch much smaller than the full blob (real savings).
+    DeltaPatcher::Patch smallEdit = DeltaPatcher::Diff(a, b, 4096);
+    if (DeltaPatcher::PatchSize(smallEdit) < b.size()) ++okCount;
+
+    // Serialize/Deserialize round-trips a patch exactly.
+    bool ok = false;
+    DeltaPatcher::Patch back = DeltaPatcher::Deserialize(DeltaPatcher::Serialize(smallEdit), &ok);
+    if (ok && DeltaPatcher::Apply(a, back) == b) ++okCount;
+
+    // Deserialize of malformed input fails cleanly (empty patch, ok=false).
+    bool okBad = true;
+    DeltaPatcher::Patch bad = DeltaPatcher::Deserialize(std::string("\x01\x02garbage"), &okBad);
+    if (!okBad && bad.empty()) ++okCount;
+
+    // Truncated serialized patch fails cleanly.
+    std::string full = DeltaPatcher::Serialize(smallEdit);
+    bool okTrunc = true;
+    DeltaPatcher::Patch trunc = DeltaPatcher::Deserialize(full.substr(0, full.size() / 2), &okTrunc);
+    if (!okTrunc) ++okCount;
+
+    // Corrupt patch (COPY reading out of bounds) -> Apply fails, empty result.
+    DeltaPatcher::Patch corrupt;
+    DeltaPatcher::Op cop;
+    cop.kind = DeltaPatcher::Op::Kind::Copy;
+    cop.oldOffset = 999999;
+    cop.length = 100;
+    corrupt.push_back(cop);
+    bool okApply = true;
+    std::string applied = DeltaPatcher::Apply(a, corrupt, &okApply);
+    if (!okApply && applied.empty()) ++okCount;
+
+    // blockSize 0 falls back to default and still round-trips.
+    if (DeltaPatcher::RoundTrip(a, b, 0)) ++okCount;
+
+    // Diff on a mid-size realistic blob (mixed insert/copy) round-trips.
+    std::string base = "The quick brown fox jumps over the lazy dog. " + a.substr(0, 8000);
+    std::string mod = base;
+    mod.replace(50, 10, "SLOW");
+    mod += "EXTRA";
+    if (DeltaPatcher::RoundTrip(base, mod)) ++okCount;
+
+    std::cout << "DeltaPatcher: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: DeltaPatcher check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_delta_patcher passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1516,6 +1599,7 @@ int main() {
     test_command_palette();
     test_cursor_theme();
     test_whiteboard();
+    test_delta_patcher();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();

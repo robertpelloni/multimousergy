@@ -36,6 +36,7 @@ set(LIB_SOURCES
     src/ClipboardHistory.cpp
     src/CursorTheme.cpp
     src/Whiteboard.cpp
+    src/DeltaPatcher.cpp
     src/SessionRecorder.cpp
     src/CommandPalette.cpp
     src/D3D11Overlay.cpp
