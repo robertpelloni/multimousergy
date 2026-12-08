@@ -6,10 +6,15 @@
 - ENABLE_INTERCEPTION=ON now finds the SDK and defines USE_INTERCEPTION (driver layer uses real Interception API)
 - .clangd config + CMAKE_EXPORT_COMPILE_COMMANDS: fixes linter header resolution at the root
 
+### Fixed
+- **Phantom libwebrtc blocker resolved**: `webrtc_mock.hpp` (empty PeerConnection/DataChannel/Track stubs) verified 100% unused â€” 0 references in WebRTCManager.cpp/.hpp. NetMux uses a self-contained pipeline (H.264 MFT + SDP/ICE + spatial audio + UDP/TCP). Mock archived to `archive/dead-scaffolding/`. Pulling Google's ~200MB libwebrtc binary would add weight with no functional gain.
+- **Timer.cpp linter phantom cleared**: root cause was clangd lacking `include/` on its search path (`'Timer.hpp' file not found` + 4 cascading `undeclared identifier`). Fixed at root via `.clangd` absolute include paths. MSVC builds 40/40 clean, all tests pass, LSP confirms clean. The 5 findings were a tooling false-positive, never a code defect.
+- CHANGELOG version-tag collision: de-duplicated the stray 2026-11-04 `0.1.95-alpha`/`0.1.94-alpha` renumbered as `0.1.90.1-alpha`/`0.1.89.1-alpha` (legacy fork-lineage entries).
+
 
 ## [0.1.94-alpha] - 2026-12-07
 ### Added
-- HTTP Telemetry Dashboard at http://localhost:8377/ — live browser-based monitoring without Electron
+- HTTP Telemetry Dashboard at http://localhost:8377/ ï¿½ live browser-based monitoring without Electron
 - GET /api/status returns JSON telemetry (same format as stdout)
 - Auto-refreshing HTML dashboard with peer table and file transfer progress
 - TelemetryServer class: lightweight localhost-only HTTP server with zero external dependencies
@@ -308,14 +313,14 @@
   - Updated `NetMuxFramework.cpp` to stream `selStartX` and `selStartY` in JSON telemetry.
   - Enhanced Electron live minimap in `ui/index.html` to render live selection bounding rectangles with dashed borders and fill while dragging.
 
-## [0.1.95-alpha] - 2026-11-04
+## [0.1.90.1-alpha] - 2026-11-04
 
 ### Added
 - Integrated `test_group_isolation()` unit test into `test_main.cpp` suite, verifying server group-aware packet filtering.
 - Group-Aware Clipboard Relay: Updated server clipboard forwarding in `NetMuxFramework.cpp` to use `SendPacketToGroup` instead of broadcast to ensure multi-team isolation.
 - Fixed boundary coordinate parsing in UI config extraction to safely accept 0 without defaulting to 1919.
 
-## [0.1.94-alpha] - 2026-11-04
+## [0.1.89.1-alpha] - 2026-11-04
 
 ### Added
 
