@@ -1,5 +1,9 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.98-alpha] - 2026-12-08
+### Added
+- **Shared Clipboard History** (`ClipboardHistory` class): bounded ring buffer (capacity-clamped, oldest-evicted) with case-insensitive substring search, monotonic entry ids, dedup bump-to-recent, `GetById`/`Remove`/`Clear`, mutex-guarded for OS-hook + UI/network threads. Transport-agnostic (unit-testable without network) with a `ClearPeerEntries` seam for future per-peer tagging. `test_clipboard_history`: 15 assertions covering ordering, dedup, capacity eviction, case-insensitive search, id stability, remove/clear, and empty-input guard.
+
 ## [0.1.97-alpha] - 2026-12-08
 ### Added
 - **Bandwidth-adaptive bitrate (AIMD)** leveraging the existing H.264 MFT `ICodecAPI` hooks:

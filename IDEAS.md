@@ -20,7 +20,7 @@
 - **eBPF Input Capture (Linux)**: Kernel-level input interception without root, replacing evdev/X11 grab.
 
 ### Feature Expansions
-- **Shared Clipboard History**: Persistent clipboard ring with search, synced across all peers.
+- **Shared Clipboard History**: Persistent clipboard ring with search, synced across all peers. — **DELIVERED (2026-12-08, v0.1.98-alpha)**: `ClipboardHistory` class — bounded ring, case-insensitive search, dedup bump-to-recent, monotonic ids, thread-safe. Transport-agnostic with per-peer seam. Unit-tested (15 assertions).
 - **Remote Command Palette**: Ctrl+Shift+P style command interface to trigger actions on any connected peer.
 - **Session Recording & Replay**: Record cursor movements + interactions for debugging and demo videos.
 - **Bandwidth Adaptive Codec**: Dynamic H.264 bitrate/scale switching based on network conditions (already have CodecAPI hooks). — **DELIVERED (2026-12-08, v0.1.97-alpha)**: `VideoEncoder::SetBitrate()` (runtime ICodecAPI retune, no restart) + `VideoEncoder::RecommendBitrate()` (pure AIMD congestion control, severity-scaled, NaN-hardened). Unit-tested.
