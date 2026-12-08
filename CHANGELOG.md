@@ -1,4 +1,12 @@
-## [0.1.129-alpha] - 2026-11-04
+## [0.1.109-alpha] - 2026-12-08
+
+### Added
+
+- **Whiteboard network sync** (`WhiteboardSync` codec + `WhiteboardStroke` packet + framework wiring): completes the last orphaned model and makes the whiteboard genuinely collaborative. `WhiteboardSync` is a pure, transport-agnostic encode/decode of a `Whiteboard::Stroke` to wire bytes (little-endian, fixed-width layout) with defensive decode (truncation, oversized point-count, and trailing garbage all refused; no OOB read / no blind allocation). Added a `WhiteboardStroke` packet type, chunked like clipboard text for long polylines. `NetMuxFramework`: `WBPOINT`/`WBEND`/`WBCLEAR` stdin commands draw locally and broadcast the completed stroke to peers; the receive handler reassembles, decodes, and merges via `ApplyRemoteStroke` (author is set from the authenticated peer, never the payload). Telemetry exposes `whiteboard.strokeCount`. `test_whiteboard_sync`: 14 assertions covering round-trip fidelity + defensive-decode bounds.
+
+### Changed
+
+- **All previously-orphaned models are now wired into the event loop** (ClipboardHistory, SessionRecorder, CommandPalette, CursorTheme, DragDropSession/Transfer, Whiteboard). The `tested-but-dead-code` gap identified in the ROADMAP is closed: each model now has a live path (event loop, stdin command surface, network sync, or telemetry) rather than only unit tests.
 
 ## [0.1.108-alpha] - 2026-12-08
 

@@ -87,5 +87,5 @@
 - [ ] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start.
 - [ ] Voice Overlay: WASAPI audio capture/stream bound to cursor focus areas.
 - [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).
-- [ ] Wire DragDropSession/DragDropTransfer + Whiteboard + CommandPalette into the live UI/event loop (models are complete + tested; the framework input/network glue is the remaining seam).
+- [x] Wire DragDropSession/DragDropTransfer + Whiteboard + CommandPalette into the live UI/event loop (DONE: all 6 previously-orphaned models now have a live path — CommandPalette as the command registry/dispatcher, DragDropSession/Transfer via DRAGSTART/MOVE/DROP stdin commands to real transfers, Whiteboard via WBPOINT/WBEND/WBCLEAR + WhiteboardStroke network sync).
 - [ ] Cross-platform: uinput (Linux) and CGEvent (macOS) hardware injection are stubbed; real per-platform drivers remain.
