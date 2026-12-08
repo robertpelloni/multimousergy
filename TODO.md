@@ -83,7 +83,7 @@
 
 ## Next Steps (remaining real gaps)
 
-- [ ] Auto-update feed: versioned manifest hosting (server-side) + wire to a download source. Full install arc (DeltaPatcher -> UpdateManifest -> UpdatePlanner -> UpdateInstaller) is done.
+- [x] Auto-update feed generation: UpdateFeedBuilder produces the versioned manifest + downloadable delta/full artifacts from old+new build contents (pure, testable, 15/15 round-trip build-feed -> plan -> install). Full arc DeltaPatcher -> UpdateManifest -> UpdatePlanner -> UpdateInstaller -> UpdateFeedBuilder is now complete. REMAINING (external): host the generated artifacts at a real URL + wire the downloader to fetch them.
 - [x] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start. (DONE: WindowsService module — Install/Uninstall/Start/Stop/Status + RunAsService hosting the framework loop as an auto-start own-process service; main.cpp dispatches install|uninstall|start|stop|status|run|console CLI verbs. Actual install/start needs admin on a target machine.)
 - [ ] Voice Overlay: WASAPI audio capture/stream bound to cursor focus areas.
 - [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).

@@ -1,3 +1,9 @@
+## [0.1.111-alpha] - 2026-12-08
+
+### Added
+
+- **UpdateFeedBuilder** (auto-update feed generation): the missing server/build side of the auto-update arc. Given old+new file contents and versions, it emits a validated `UpdateManifest` (version, rollback, per-file SHA-256 + delta-from) plus the downloadable artifact per file — a serialized `DeltaPatcher` patch when the file existed in the previous version, full content otherwise. Pure + transport-agnostic (no filesystem/network) so build pipelines call it in-memory. Delta-when-possible keeps downloads compact and records `deltaFrom` so `UpdatePlanner` only DeltaApplies when the client holds that base. Verify-before-commit hash agreement by construction (each artifact's `sha256Hex` is the hash of the NEW content). `test_update_feed_builder`: 15 assertions locking manifest validity/version/entries, delta-vs-full classification + `deltaFrom`, feed/verify hash agreement, and the full build-feed → BuildPlan → ApplyToMap round-trip. The auto-update arc is now complete end-to-end; only external hosting of the generated artifacts remains.
+
 ## [0.1.110-alpha] - 2026-12-08
 
 ### Added
