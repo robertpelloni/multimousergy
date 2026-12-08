@@ -779,6 +779,76 @@ void test_drag_drop_session() {
     std::cout << "test_drag_drop_session passed!" << std::endl;
 }
 
+// End-to-end integration across the auto-update pure core:
+// DeltaPatcher (bytes) -> UpdateManifest (what) -> UpdatePlanner (how).
+// Verifies the components interoperate to ship a small update, which the
+// per-component unit tests cannot catch in isolation.
+void test_autoupdate_pipeline() {
+    std::cout << "Testing auto-update pipeline (DeltaPatcher -> UpdateManifest -> UpdatePlanner)..." << std::endl;
+    int okCount = 0;
+    const int total = 8;
+
+    // --- A realistic 'old build' and 'new build' with a small change ---
+    std::string oldBuild(20000, 'B');
+    std::string newBuild = oldBuild;
+    newBuild.replace(500, 12, "PATCHED-AREA");   // small edit
+    newBuild += "trailer";                        // small append
+
+    // 1) DeltaPatcher: the delta round-trips exactly.
+    DeltaPatcher::Patch patch = DeltaPatcher::Diff(oldBuild, newBuild);
+    bool applyOk = false;
+    std::string rebuilt = DeltaPatcher::Apply(oldBuild, patch, &applyOk);
+    if (applyOk && rebuilt == newBuild) ++okCount;
+
+    // 2) The patch is materially smaller than shipping the whole new build.
+    if (DeltaPatcher::PatchSize(patch) < newBuild.size() / 2) ++okCount;
+
+    // 3) Manifest describes the new build's file with its real SHA-256.
+    unsigned char digest[32];
+    AuthModule::ComputeSHA256(newBuild, digest);
+    std::string newHash = AuthModule::HashToHex(digest);
+
+    UpdateManifest manifest;
+    manifest.SetVersion("1.1.0");
+    manifest.SetRollbackVersion("1.0.0");
+    UpdateManifest::FileEntry entry;
+    entry.targetPath = "bin/NetMux.exe";
+    entry.sha256Hex = newHash;
+    entry.deltaFrom = "1.0.0";
+    manifest.AddFile(entry);
+    if (manifest.IsValid() && manifest.IsUpgradeOver("1.0.0")) ++okCount;
+
+    // 4) Planner: with the delta base held, plans a DeltaApply step carrying the hash.
+    std::map<std::string, bool> baseHeld = { {"bin/NetMux.exe", true} };
+    std::map<std::string, std::string> current;   // nothing at target yet
+    UpdatePlanner::Plan plan = UpdatePlanner::BuildPlan(manifest, current, baseHeld);
+    if (plan.valid && plan.steps.size() == 1 &&
+        plan.steps[0].mode == UpdatePlanner::InstallMode::DeltaApply) ++okCount;
+    if (plan.steps[0].expectedSha256Hex == newHash) ++okCount;
+
+    // 5) Execute the plan's intent: apply the delta, then verify against the plan's
+    //    expected hash (this is the installer's job; we simulate it here).
+    unsigned char rebuiltDigest[32];
+    AuthModule::ComputeSHA256(rebuilt, rebuiltDigest);
+    std::string rebuiltHash = AuthModule::HashToHex(rebuiltDigest);
+    if (rebuiltHash == plan.steps[0].expectedSha256Hex) ++okCount;
+
+    // 6) After install, re-planning against the now-current hash yields a no-op.
+    std::map<std::string, std::string> afterInstall = { {"bin/NetMux.exe", rebuiltHash} };
+    UpdatePlanner::Plan replan = UpdatePlanner::BuildPlan(manifest, afterInstall, baseHeld);
+    if (UpdatePlanner::IsNoOp(replan) && replan.skipped == 1) ++okCount;
+
+    // 7) Rollback version is carried through the plan for reversal on failure.
+    if (plan.rollbackVersion == "1.0.0") ++okCount;
+
+    std::cout << "auto-update pipeline: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: auto-update pipeline check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_autoupdate_pipeline passed!" << std::endl;
+}
+
 void test_webrtc_manager_pipeline() {
     std::cout << "Testing WebRTCManager pipeline..." << std::endl;
     WebRTCManager rtc;
@@ -1817,6 +1887,7 @@ int main() {
     test_update_manifest();
     test_update_planner();
     test_drag_drop_session();
+    test_autoupdate_pipeline();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
