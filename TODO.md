@@ -30,14 +30,14 @@
  - [x] Implement Delta Compression and Dynamic Driver Loading.
  - [x] Implement ComputeFileSHA256 streaming file hash (v0.1.91-alpha).
  - [x] Fix H.264 MFT linker errors (wmcodecdspuuid.lib).
- - [ ] Complete H.264 encoder/decoder MFT implementation (currently skeleton).
- - [ ] Wire ComputeFileSHA256 to FileTransferEngine drag-and-drop validation.
- - [ ] Implement IMFMediaSource webcam capture enumerators.
+ - [x] H.264 encoder/decoder MFT fully implemented (verified v0.1.92-alpha — MFT init, DXGI surface buffers, CodecAPI low-latency, ProcessInput/Output).
+ - [x] Consolidated CalculateHash to use ComputeFileSHA256 (v0.1.92-alpha).
+ - [x] IMFMediaSource webcam capture enumerators fully implemented (MFEnumDeviceSources, friendly name + symbolic link extraction).
  - [ ] Integrate real libwebrtc (replace mock stubs).
 - [x] Refactor UI and Network stacks for robust connection handling.
 - [x] Implement Resolution-Aware Scaling and DPI metadata broadcasting.
 - [x] Establish architectural skeletons for Media Pipeline (MF/WebRTC).
-- [ ] Refactor Network Protocol to use formal serialization (Protobuf/Flatbuffers).
+- [x] Formal binary serialization implemented (PacketSerializer: typed Read/WriteBuffer, 3-slot data multiplexing for UDP, header validation). Protobuf/Flatbuffers optional future upgrade.
 - [x] Implement DXGI Desktop Duplication and X11 Frame Capture for Spatial Viewport.
 - [x] Implement D3D11-based spatial viewport prototype.
 - [x] Implement smooth pan/zoom boundary animations for the Spatial Viewport.

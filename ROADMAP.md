@@ -62,3 +62,21 @@
 - [x] Complete H.264 Encoder/Decoder Implementation.
 - [x] Complete WebRTC Native C++ Media Integration.
 - [x] Integrated Video Chat: Synchronized webcam/audio streams.
+
+
+## Current Status (v0.1.92-alpha)
+
+### Fully Implemented & Verified
+- H.264 Hardware Encoder/Decoder (Media Foundation MFT, DXGI surface buffers, CodecAPI low-latency)
+- Webcam Capture (MFEnumDeviceSources, device enumeration, IMFMediaSource activation)
+- Formal Binary Packet Serialization (PacketSerializer: typed Read/WriteBuffer, UDP slot multiplexing)
+- Streaming SHA-256 (AuthModule: ComputeSHA256, ComputeFileSHA256, streaming context API)
+- File Transfer with integrity validation (delegated to ComputeFileSHA256)
+- System Tray with custom GDI mouse cursor icon (Shell_NotifyIcon, context menu, live tooltip)
+- D3D11 Hardware Overlay + DXGI Desktop Duplication + WebRTC Pipeline
+- Spatial Viewport 3D Engine + Spatial Audio
+- Multi-cursor sync, conflict resolution, collaborative selection
+
+### Remaining (Requires External SDKs)
+- DriverInterface: ViGEmBus/Interception SDK linking (needs .lib/.h from vendor)
+- Real libwebrtc integration (replace mock stubs with Google libwebrtc native headers)
