@@ -118,7 +118,11 @@ function createTrayIcon() {
   tray.setContextMenu(contextMenu);
   tray.on('double-click', () => {
     if (mainWindow) {
-      mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();
+      if (mainWindow.isVisible()) {
+        mainWindow.hide();
+      } else {
+        mainWindow.show();
+      }
     }
   });
 }
@@ -170,7 +174,7 @@ ipcMain.handle('load-config', async () => {
   return readConfigFile();
 });
 
-ipcMain.handle('save-config', async (event, config) => {
+ipcMain.handle('save-config', async (_event, config) => {
   return writeConfigFile(config);
 });
 
@@ -182,7 +186,7 @@ ipcMain.on('quit-app', () => {
   app.quit();
 });
 
-ipcMain.on('initiate-file-transfer', (event, filePath, targetPeerId = 0) => {
+ipcMain.on('initiate-file-transfer', (_event, filePath, targetPeerId = 0) => {
   if (mainWindow) {
     mainWindow.webContents.send('log-data', {
       level: 'info',
@@ -194,7 +198,21 @@ ipcMain.on('initiate-file-transfer', (event, filePath, targetPeerId = 0) => {
   }
 });
 
-ipcMain.on('start-netmux', (event, config) => {
+// Generic IPC command dispatcher: writes any documented framework command (HELP,
+// CLEARHISTORY, WBCLEAR, RECORD start|stop, DRAGCANCEL, ...) to the running process's stdin.
+// This is the single seam the UI uses to reach the framework's command surface (see README
+// "IPC command reference"); commands are one-per-line and validated by the framework.
+ipcMain.on('send-command', (_event, cmd) => {
+  if (typeof cmd !== 'string' || cmd.trim() === '') return;
+  if (mainWindow) {
+    mainWindow.webContents.send('log-data', { level: 'info', message: `[IPC] -> ${cmd}` });
+  }
+  if (netmuxProcess && netmuxProcess.stdin && !netmuxProcess.stdin.destroyed) {
+    netmuxProcess.stdin.write(`${cmd.trim()}\n`);
+  }
+});
+
+ipcMain.on('start-netmux', (_event, config) => {
   if (netmuxProcess) {
     netmuxProcess.kill('SIGINT');
   }
@@ -327,7 +345,7 @@ ipcMain.on('start-netmux', (event, config) => {
             mainWindow.webContents.send('log-data', { level: 'info', message: line });
         }
       }
-    } catch (e) {
+    } catch {
       if (mainWindow) {
           mainWindow.webContents.send('log-data', { level: 'info', message: line });
       }

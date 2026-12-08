@@ -487,8 +487,8 @@
                 </div>
 
                 <div class="role-switch">
-                    <button type="button" class="role-btn active" id="btnRoleClient" onclick="setMode('client')" title="Client mode — connects to a remote server.">Client Peer</button>
-                    <button type="button" class="role-btn" id="btnRoleServer" onclick="setMode('server')" title="Server mode — authoritative host for peer sessions.">Server Host</button>
+                    <button type="button" class="role-btn active" id="btnRoleClient" onclick="setMode('client')" title="Client mode ï¿½ connects to a remote server.">Client Peer</button>
+                    <button type="button" class="role-btn" id="btnRoleServer" onclick="setMode('server')" title="Server mode ï¿½ authoritative host for peer sessions.">Server Host</button>
                 </div>
 
                 <div class="form-row" id="remoteIpGroup">
@@ -659,6 +659,21 @@
                     <div style="background: rgba(255, 255, 255, 0.08); height: 6px; border-radius: 3px; overflow: hidden;">
                         <div id="transferProgressBar" style="width: 0%; height: 100%; background: #00d2ff; transition: width 0.15s ease;"></div>
                     </div>
+                </div>
+            </div>
+
+            <!-- 6. Session Commands & Recording -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Session Commands <span class="tooltip-tag" data-tooltip="Send control commands to the running framework over the IPC pipe (full list in README 'IPC command reference').">?</span></span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
+                    <button class="btn-secondary" onclick="sendCmd('HELP')" title="List every command the framework accepts (printed to the log stream).">Help</button>
+                    <button class="btn-secondary" onclick="sendCmd('RECORD start')" title="Begin capturing the session packet stream for later replay/debugging.">Start Recording</button>
+                    <button class="btn-secondary" onclick="sendCmd('RECORD stop')" title="Stop session recording.">Stop Recording</button>
+                    <button class="btn-secondary" onclick="sendCmd('CLEARHISTORY')" title="Clear the shared clipboard-history ring buffer.">Clear Clipboard History</button>
+                    <button class="btn-secondary" onclick="sendCmd('WBCLEAR')" title="Clear the collaborative whiteboard canvas on this peer.">Clear Whiteboard</button>
+                    <button class="btn-secondary" onclick="sendCmd('DRAGCANCEL')" title="Cancel any in-progress file drag without transferring.">Cancel Drag</button>
                 </div>
             </div>
 
@@ -1060,6 +1075,17 @@
 
         // Logging
         const logBox = document.getElementById('logBox');
+        // Send an IPC command to the running framework (see README "IPC command reference").
+        // The framework validates the command and prints its response to the log stream.
+        function sendCmd(cmd) {
+            if (window.electronAPI && window.electronAPI.sendCommand) {
+                window.electronAPI.sendCommand(cmd);
+                appendLog('info', `[IPC] -> ${cmd}`);
+            } else {
+                appendLog('warn', 'Backend not connected; start the engine to send commands.');
+            }
+        }
+
         function appendLog(level, message) {
             const div = document.createElement('div');
             div.className = level === 'error' ? 'log-error' : (level === 'warn' ? 'log-warn' : 'log-info');

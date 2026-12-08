@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // File drop transfer simulation/action
   initiateFileTransfer: (filePath, targetPeerId) => ipcRenderer.send('initiate-file-transfer', filePath, targetPeerId),
 
+  // Generic framework command dispatch (HELP, CLEARHISTORY, WBCLEAR, RECORD, DRAGCANCEL, ...)
+  sendCommand: (cmd) => ipcRenderer.send('send-command', cmd),
+
   // Event streams
   onTelemetry: (callback) => ipcRenderer.on('telemetry-data', (_event, value) => callback(value)),
   onLog: (callback) => ipcRenderer.on('log-data', (_event, value) => callback(value)),
