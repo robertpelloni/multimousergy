@@ -40,6 +40,7 @@ set(LIB_SOURCES
     src/UpdateManifest.cpp
     src/UpdatePlanner.cpp
     src/DragDropSession.cpp
+    src/DragDropTransfer.cpp
     src/SessionRecorder.cpp
     src/CommandPalette.cpp
     src/D3D11Overlay.cpp

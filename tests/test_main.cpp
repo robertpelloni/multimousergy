@@ -31,6 +31,8 @@
 #include "UpdateManifest.hpp"
 #include "UpdatePlanner.hpp"
 #include "DragDropSession.hpp"
+#include "DragDropTransfer.hpp"
+#include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -847,6 +849,75 @@ void test_autoupdate_pipeline() {
         std::exit(1);
     }
     std::cout << "test_autoupdate_pipeline passed!" << std::endl;
+}
+
+void test_drag_drop_transfer() {
+    std::cout << "Testing DragDropTransfer drop->transfer glue..." << std::endl;
+    int okCount = 0;
+    const int total = 9;
+
+    // PlanTransfer rejects non-Dropped sessions.
+    DragDropSession idle;
+    DragDropTransfer::TransferRequest req;
+    if (!DragDropTransfer::PlanTransfer(idle, req)) ++okCount;
+
+    DragDropSession dragging;
+    dragging.BeginDrag({ {"a.txt", 1} });
+    dragging.Move(10, 10, 0);   // Dragging (empty space)
+    if (!DragDropTransfer::PlanTransfer(dragging, req)) ++okCount;
+
+    DragDropSession cancelled;
+    cancelled.BeginDrag({ {"a.txt", 1} });
+    cancelled.Move(10, 10, 7);
+    cancelled.Cancel();
+    if (!DragDropTransfer::PlanTransfer(cancelled, req)) ++okCount;
+
+    // A fully-resolved Dropped session plans a transfer with the right peer + paths.
+    DragDropSession dropped;
+    dropped.BeginDrag({ {"/tmp/a.txt", 10}, {"/tmp/b.txt", 20} });
+    dropped.Move(100, 100, 42);
+    if (dropped.Drop()) ++okCount;
+    if (DragDropTransfer::PlanTransfer(dropped, req) &&
+        req.targetPeerId == 42 && req.sourcePaths.size() == 2 &&
+        req.sourcePaths[0] == "/tmp/a.txt" && req.sourcePaths[1] == "/tmp/b.txt") ++okCount;
+
+    // Dropped but targetPeerId 0 is impossible via Drop() (guarded), but if forced the
+    // plan must reject — so build a session that could never drop to peer 0.
+    DragDropSession noTarget;
+    noTarget.BeginDrag({ {"a.txt", 1} });
+    noTarget.Move(5, 5, 0);
+    if (!noTarget.Drop() && !DragDropTransfer::PlanTransfer(noTarget, req)) ++okCount;
+
+    // Execute: a dropped session with real files queues a batch transfer on the engine.
+    // Use a small real file so FileTransferEngine can read it.
+    std::string tmpPath = std::filesystem::temp_directory_path().string() + "ddt_test.txt";
+    { std::ofstream ofs(tmpPath, std::ios::binary); ofs << "hello drag drop"; }
+    DragDropSession realDrop;
+    realDrop.BeginDrag({ {tmpPath, 15} });
+    realDrop.Move(1, 1, 99);
+    realDrop.Drop();
+    FileTransferEngine engine;
+    std::vector<unsigned long long> ids;
+    if (DragDropTransfer::Execute(engine, realDrop, ids) && !ids.empty()) ++okCount;
+
+    // Execute on a non-dropped session is rejected and queues nothing.
+    std::vector<unsigned long long> none;
+    if (!DragDropTransfer::Execute(engine, dragging, none) && none.empty()) ++okCount;
+
+    // PlanTransfer rejects a dropped session carrying a blank path.
+    DragDropSession blankPath;
+    blankPath.BeginDrag({ {"", 0} });   // BeginDrag rejects blank paths, so this
+    if (!blankPath.Drop()) ++okCount;    // never becomes Dropped -> plan rejects too
+
+    std::error_code ec;
+    std::filesystem::remove(tmpPath, ec);
+
+    std::cout << "DragDropTransfer: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: DragDropTransfer check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_drag_drop_transfer passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1888,6 +1959,7 @@ int main() {
     test_update_planner();
     test_drag_drop_session();
     test_autoupdate_pipeline();
+    test_drag_drop_transfer();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
