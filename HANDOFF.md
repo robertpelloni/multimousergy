@@ -1,5 +1,32 @@
 # NetMux Session Handoff - v0.1.129-alpha
 
+## Session Summary (2026-12-07)
+
+### Version: v0.1.90-alpha -> v0.1.92-alpha
+
+**v0.1.91-alpha:**
+- Cherry-picked ComputeFileSHA256 streaming file hash from jules-implement-x11-frame-capture branch
+- Fixed linker errors: added wmcodecdspuuid.lib + mf.lib for CLSID_CMSH264EncoderMFT/CLSID_CMSH264DecoderMFT
+- H.264 encoder/decoder MFTs now initialize at runtime (1920x1080 @60fps, 4Mbps)
+
+**v0.1.92-alpha:**
+- Consolidated FileTransferEngine::CalculateHash to delegate to AuthModule::ComputeFileSHA256 (single hashing path)
+- Merged dependabot npm updates (ui/package.json, ui/package-lock.json)
+- Verified H.264 encoder/decoder is FULLY implemented (not skeleton as previously documented)
+- Verified webcam capture enumerators are FULLY implemented (MFEnumDeviceSources)
+- Verified PacketSerializer is a formal binary serialization layer
+- Updated ROADMAP.md + TODO.md with accurate implementation status
+
+### Remaining Gaps (require external SDKs)
+1. DriverInterface: ViGEmBus/Interception SDK linking (needs vendor .lib/.h)
+2. Real libwebrtc integration (replace mock stubs)
+
+### Key Finding
+- Muse.ai relayed Robert's standing rule (Dec 6): NO multi-model consensus runs. Direction comes from Robert alone.
+
+### Build: MSVC 19.51 + Ninja, 39/39 targets, all tests pass
+### Binary: Server mode verified with D3D11 + DXGI + H.264 MFT + WebRTC + System Tray
+
 ## Repository Synchronization Summary (2026-11-04)
 
 ### Binary Packet Integrity Validation (v0.1.129-alpha)
