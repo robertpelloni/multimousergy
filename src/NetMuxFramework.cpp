@@ -485,7 +485,12 @@ std::string NetMuxFramework::GetTelemetryJSON() {
             << "}";
         firstTx = false;
     }
-    oss << "]}";
+    // Shared clipboard history: expose the live ring size so the dashboard reflects how
+    // many synced snippets are retained (bounded by ClipboardHistory's capacity).
+    oss << "],\"clipboardHistory\":{";
+    oss << "\"count\":" << m_clipboardHistory.Size();
+    oss << "\"capacity\":" << m_clipboardHistory.Capacity();
+    oss << "}}";
     return oss.str();
 }
 
@@ -718,6 +723,9 @@ void NetMuxFramework::ProcessIncomingPackets() {
                     if (inPkt.chunkIndex == inPkt.totalChunks - 1) {
                         std::string fullText(buffer.begin(), buffer.end());
                         m_clipboard.SetText(fullText);
+                        // Record the synced snippet into the shared history so users can
+                        // retrieve earlier copies (ClipboardHistory dedups + bounds the ring).
+                        m_clipboardHistory.Push(fullText);
                         m_lastClipboardTimestamp = remoteTimestamp;
                         buffer.clear();
                     }

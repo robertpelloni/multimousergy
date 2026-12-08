@@ -5,6 +5,7 @@
 #include "OverlayEngine.hpp"
 #include "SyncModule.hpp"
 #include "ClipboardModule.hpp"
+#include "ClipboardHistory.hpp"
 #include "ConfigManager.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
@@ -126,5 +127,11 @@ private:
     std::map<unsigned long long, std::map<unsigned int, double>> m_tcpReplayCache;
     double m_lastClipboardTimestamp = 0;
     std::map<unsigned long long, std::vector<char>> m_clipboardReassembly;
+    // Shared clipboard history: accumulates every clipboard snippet that syncs across
+    // peers (local sends + remote receives) into a bounded, searchable ring so users can
+    // retrieve an earlier copy. Pure model (transport-agnostic); the transport layer owns
+    // peer attribution, so this is a session-wide history (ClipboardHistory::ClearPeerEntries
+    // is the seam if per-peer tagging is added later).
+    ClipboardHistory m_clipboardHistory;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };
