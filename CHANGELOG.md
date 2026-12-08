@@ -1,5 +1,12 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.100-alpha] - 2026-12-08
+### Added
+- **Remote Command Palette** (`CommandPalette` class): command registry with fuzzy subsequence search (abbreviation matching, e.g. "op" → "Open Panel"), scored ranking (consecutive-match + word-boundary + exact-case bonuses, length penalty), deterministic tie-breaks, mutex-guarded. `Register`/`Unregister`/`Has`/`Dispatch`/`Search`; rejects empty id/handler + duplicate ids (no silent replace); handler runs outside the lock (no deadlock on re-entrant dispatch). Transport-agnostic (unit-testable without network); remote dispatch = caller routes the selected command to a peer. `test_command_palette`: 20 assertions covering registration validation, fuzzy ranking, determinism, dispatch, removal, clear.
+
+### Fixed
+- Real missing `<mutex>` include in `include/CommandPalette.hpp` (used `std::mutex` without it).
+
 ## [0.1.99-alpha] - 2026-12-08
 ### Added
 - **Session Recording & Replay** (`SessionRecorder` class): record/replay cursor + interaction event streams at the Packet level (transport-agnostic, unit-testable). Relative timestamps (t=0 at `Start`) preserve inter-event timing; `Replay()` is deterministic (caller controls timing). Bounded-memory option (oldest-evicted cap). Binary `Save()`/`Load()` with magic+version header; corrupt/wrong-version/truncated payloads rejected (no partial misreads). `test_session_recorder`: 15 assertions covering lifecycle, eviction, replay order/fields, save/load round-trip, and corruption rejection.
