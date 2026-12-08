@@ -1,3 +1,12 @@
+/**
+ * AuthService - Challenge-response session authentication wrapper.
+ *
+ * Why separate from AuthModule: AuthModule provides raw SHA-256 primitives;
+ * AuthService orchestrates the protocol (challenge generation, response
+ * verification, replay protection). Keeping them separate lets AuthModule
+ * be reused for file integrity (ComputeFileSHA256) without pulling in
+ * protocol state machine dependencies.
+ */
 #include "AuthService.hpp"
 #include "AuthModule.hpp"
 #include <chrono>

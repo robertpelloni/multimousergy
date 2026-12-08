@@ -1,3 +1,14 @@
+/**
+ * ConfigManager - Key=value file parser for netmux.cfg.
+ *
+ * Why key=value instead of JSON/TOML: The config file must be human-editable
+ * in Notepad by non-technical users deploying on a second machine. JSON braces
+ * and TOML sections add friction; a flat key=value format is trivially editable.
+ *
+ * Design: Unknown keys are silently ignored to allow forward-compatible config
+ * files (older binaries skip newer keys without error). Malformed values fall
+ * through to defaults from AppSettings initializers.
+ */
 #include "ConfigManager.hpp"
 #include <fstream>
 #include <iostream>
@@ -6,6 +17,8 @@
 
 ConfigManager::ConfigManager(const std::string& filename) : m_filename(filename) {}
 
+// Strips leading/trailing whitespace. Config values often have accidental
+// spaces from manual editing (e.g., "port = 5555").
 static std::string trim(const std::string& s) {
     auto start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) return "";
@@ -13,6 +26,9 @@ static std::string trim(const std::string& s) {
     return s.substr(start, end - start + 1);
 }
 
+// Parses netmux.cfg into AppSettings. Returns false if file missing (first run).
+// Unknown keys are skipped deliberately — lets newer config files work with older
+// binaries without breaking startup.
 bool ConfigManager::Load(AppSettings& settings) {
     std::ifstream file(m_filename);
     if (!file.is_open()) return false;

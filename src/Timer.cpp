@@ -1,3 +1,10 @@
+/**
+ * Timer - High-resolution elapsed time measurement using std::chrono::steady_clock.
+ *
+ * Why steady_clock: System clock can jump backwards on NTP sync; steady_clock
+ * is monotonic and guaranteed non-decreasing, critical for frame timing and
+ * latency measurement where negative deltas would corrupt drift calculations.
+ */
 #include "Timer.hpp"
 
 Timer::Timer() {
