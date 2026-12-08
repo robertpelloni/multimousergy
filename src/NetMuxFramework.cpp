@@ -91,6 +91,22 @@ bool NetMuxFramework::Initialize(const AppSettings& settings) {
         m_overlay.LoadCursorTheme(m_settings.cursorThemePath);
     }
 
+    // Register the command palette entries. Arg-taking commands (TRANSFER, RECORD) are
+    // registered for discoverability (their args are parsed in ProcessStdinCommands'
+    // switch, so their handlers are no-ops); no-arg commands (HELP, CLEARHISTORY) are
+    // dispatched directly through the palette. This gives one searchable command surface.
+    m_commandPalette.Register("transfer", "Transfer File", "Files", []{});
+    m_commandPalette.Register("record", "Toggle Session Recording", "Session", []{});
+    m_commandPalette.Register("help", "List Commands", "Help", [this]{
+        for (const auto& r : m_commandPalette.Search("")) {
+            std::cout << "  " << r.id << " - " << r.title << " [" << r.category << "]" << std::endl;
+        }
+    });
+    m_commandPalette.Register("clearhistory", "Clear Clipboard History", "Clipboard", [this]{
+        m_clipboardHistory.Clear();
+        std::cout << "[ClipboardHistory] cleared" << std::endl;
+    });
+
 #ifdef _WIN32
     if (m_settings.useD3D11 || m_settings.spatialMode) {
         m_spatialViewport.SetBoundaryConfig(m_settings.inputConfig.boundaryX, m_settings.inputConfig.boundaryY, m_settings.inputConfig.isLeft);
@@ -492,6 +508,8 @@ std::string NetMuxFramework::GetTelemetryJSON() {
     oss << "\"capacity\":" << m_clipboardHistory.Capacity();
     oss << "},\"sessionRecording\":{";
     oss << "\"active\":" << (m_sessionRecorder.IsRecording() ? "true" : "false");
+    oss << "},\"commands\":{";
+    oss << "\"count\":" << m_commandPalette.Size();
     oss << "}}";
     return oss.str();
 }
@@ -1060,6 +1078,12 @@ void NetMuxFramework::ProcessStdinCommands() {
                 std::cout << "[SessionRecorder] recording stopped" << std::endl;
             } else {
                 std::cout << "[SessionRecorder] usage: RECORD start|stop" << std::endl;
+            }
+        } else {
+            // Fallback: route no-arg commands through the palette (HELP, CLEARHISTORY).
+            // Unknown ids simply return false (no crash, no silent misroute).
+            if (!m_commandPalette.Dispatch(cmd)) {
+                std::cout << "[CommandPalette] unknown command: " << cmd << " (try HELP)" << std::endl;
             }
         }
     }

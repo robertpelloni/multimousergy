@@ -7,6 +7,7 @@
 #include "ClipboardModule.hpp"
 #include "ClipboardHistory.hpp"
 #include "SessionRecorder.hpp"
+#include "CommandPalette.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
@@ -137,5 +138,10 @@ private:
     // a session can be replayed deterministically (debugging + demo videos). Records at
     // the Packet level (the wire format), controlled via the RECORD stdin command.
     SessionRecorder m_sessionRecorder;
+    // Command palette: registry of available commands (id + title + category) enabling
+    // discoverability (fuzzy Search for a HELP listing) and clean no-arg Dispatch. The
+    // arg-taking stdin commands (TRANSFER, RECORD) still parse their args in the switch;
+    // the palette handles no-arg commands (HELP, CLEARHISTORY) and powers the listing.
+    CommandPalette m_commandPalette;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };
