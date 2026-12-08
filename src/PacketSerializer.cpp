@@ -65,6 +65,7 @@ std::vector<uint8_t> PacketSerializer::Serialize(const Packet& pkt, bool headerO
     case NetMuxPacketType::FileData:
     case NetMuxPacketType::VideoFrame:
     case NetMuxPacketType::ICECandidate:
+    case NetMuxPacketType::WhiteboardStroke: // stroke bytes are chunked like clipboard text
     case NetMuxPacketType::DeltaMovement: // DeltaMovement might use index/total for something else in future
         d1 = pkt.chunkIndex;
         d2 = pkt.totalChunks;
@@ -193,6 +194,7 @@ size_t PacketSerializer::Deserialize(const uint8_t* buffer, size_t size, Packet&
     case NetMuxPacketType::FileData:
     case NetMuxPacketType::VideoFrame:
     case NetMuxPacketType::ICECandidate:
+    case NetMuxPacketType::WhiteboardStroke:
         outPkt.chunkIndex = d1;
         outPkt.totalChunks = d2;
         break;

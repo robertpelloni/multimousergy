@@ -36,6 +36,7 @@ set(LIB_SOURCES
     src/ClipboardHistory.cpp
     src/CursorTheme.cpp
     src/Whiteboard.cpp
+    src/WhiteboardSync.cpp
     src/DeltaPatcher.cpp
     src/UpdateManifest.cpp
     src/UpdatePlanner.cpp

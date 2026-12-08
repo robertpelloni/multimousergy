@@ -34,6 +34,7 @@ enum class NetMuxPacketType {
     AuthResponse,
     SyncCheck,
     SelectionUpdate,
+    WhiteboardStroke,
     Disconnect,
     Wheel,
     FileHeader,

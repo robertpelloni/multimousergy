@@ -10,6 +10,7 @@
 #include "CommandPalette.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
+#include "Whiteboard.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
@@ -149,5 +150,13 @@ private:
     // Electron UI drives it over the stdin pipe (DRAGSTART/MOVE/DROP commands); a resolved
     // drop queues a real batch transfer via DragDropTransfer::Execute.
     DragDropSession m_dragSession;
+    // Collaborative whiteboard: local stroke model + network sync. Strokes drawn locally
+    // (WBPOINT/WBEND) are broadcast to peers as WhiteboardStroke packets (chunked via the
+    // WhiteboardSync codec) and remote strokes ingested via ApplyRemoteStroke, so all peers
+    // share one drawing surface. Transport-agnostic core; this class owns the wiring.
+    Whiteboard m_whiteboard;
+    // Per-peer reassembly buffer for chunked WhiteboardStroke payloads (a stroke with many
+    // points can exceed one packet's payload). Mirrors m_clipboardReassembly.
+    std::map<uint64_t, std::vector<uint8_t>> m_whiteboardReassembly;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };

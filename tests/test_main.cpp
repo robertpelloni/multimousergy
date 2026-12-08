@@ -31,6 +31,7 @@
 #include "UpdateManifest.hpp"
 #include "UpdatePlanner.hpp"
 #include "UpdateInstaller.hpp"
+#include "WhiteboardSync.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
 #include "FileTransferEngine.hpp"
@@ -1001,6 +1002,78 @@ void test_update_installer() {
         std::exit(1);
     }
     std::cout << "test_update_installer passed!" << std::endl;
+}
+
+void test_whiteboard_sync() {
+    // Round-trip the Whiteboard stroke wire codec: encode -> decode -> byte-equal fields.
+    // The codec is the transport bridge that lets ExportStrokes() results reach peers and
+    // be re-ingested via ApplyRemoteStroke(), so an encode/decode mismatch would silently
+    // corrupt collaborative drawing. This locks the wire layout and its defensive bounds.
+    std::cout << "Testing WhiteboardSync stroke wire codec..." << std::endl;
+    int okCount = 0;
+    const int total = 14;
+    {
+        Whiteboard::Stroke s;
+        s.id = 0x1122334455667788ULL;
+        s.authorPeerId = 987654321ULL;
+        s.style.r = 12; s.style.g = 200; s.style.b = 77; s.style.width = 5.5f;
+        s.points = { {1.5f, -2.25f}, {3.0f, 4.5f}, {-0.5f, 100.125f} };
+        auto bytes = NetMux::EncodeStroke(s);
+        Whiteboard::Stroke out{};
+        bool ok = NetMux::DecodeStroke(bytes.data(), bytes.size(), out);
+        if (ok) ++okCount;
+        if (out.id == s.id) ++okCount;
+        if (out.authorPeerId == s.authorPeerId) ++okCount;
+        if (out.style.r == s.style.r && out.style.g == s.style.g && out.style.b == s.style.b) ++okCount;
+        if (out.style.width == s.style.width) ++okCount;
+        bool ptsEqual = out.points.size() == s.points.size();
+        for (size_t i = 0; ptsEqual && i < s.points.size(); ++i) {
+            ptsEqual = (out.points[i].x == s.points[i].x) && (out.points[i].y == s.points[i].y);
+        }
+        if (ptsEqual) ++okCount;
+    }
+    {
+        // Empty stroke (zero points) must round-trip too.
+        Whiteboard::Stroke s;
+        s.id = 1; s.authorPeerId = 2;
+        auto bytes = NetMux::EncodeStroke(s);
+        Whiteboard::Stroke out{};
+        if (NetMux::DecodeStroke(bytes.data(), bytes.size(), out)) ++okCount;
+        if (out.points.empty()) ++okCount;
+    }
+    {
+        // Defensive decode: truncated buffers, a corrupt oversized pointCount, and trailing
+        // garbage must all be refused (not read OOB, not over-allocate, not accept smuggled bytes).
+        Whiteboard::Stroke s;
+        s.points = { {1,2} };
+        auto bytes = NetMux::EncodeStroke(s);
+        Whiteboard::Stroke out{};
+        if (!NetMux::DecodeStroke(bytes.data(), bytes.size() - 1, out)) ++okCount;   // truncated
+        if (!NetMux::DecodeStroke(bytes.data(), 0, out)) ++okCount;                  // empty
+        auto bad = bytes;
+        uint32_t huge = 0xFFFFFFFFu;
+        std::memcpy(bad.data() + 8 + 8 + 3 + 4, &huge, 4);
+        if (!NetMux::DecodeStroke(bad.data(), bad.size(), out)) ++okCount;           // oversized count
+        auto trail = bytes;
+        trail.push_back(0);
+        if (!NetMux::DecodeStroke(trail.data(), trail.size(), out)) ++okCount;       // trailing garbage
+    }
+    {
+        // Max-boundary acceptance: a pointCount at the documented cap decodes fine.
+        Whiteboard::Stroke s;
+        for (size_t i = 0; i < 16; ++i) s.points.push_back({ (float)i, (float)i * 2 });
+        auto bytes = NetMux::EncodeStroke(s);
+        Whiteboard::Stroke out{};
+        if (NetMux::DecodeStroke(bytes.data(), bytes.size(), out)) ++okCount;
+        if (out.points.size() == 16) ++okCount;
+    }
+
+    std::cout << "WhiteboardSync: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: WhiteboardSync check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_whiteboard_sync passed!" << std::endl;
 }
 
 void test_drag_drop_transfer() {
@@ -2112,6 +2185,7 @@ int main() {
     test_drag_drop_session();
     test_autoupdate_pipeline();
     test_update_installer();
+    test_whiteboard_sync();
     test_drag_drop_transfer();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();

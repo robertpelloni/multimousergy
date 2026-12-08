@@ -1,4 +1,5 @@
 #include "NetMuxFramework.hpp"
+#include "WhiteboardSync.hpp"
 #include "AuthModule.hpp"
 #include "Logger.hpp"
 
@@ -510,6 +511,8 @@ std::string NetMuxFramework::GetTelemetryJSON() {
     oss << "\"active\":" << (m_sessionRecorder.IsRecording() ? "true" : "false");
     oss << "},\"commands\":{";
     oss << "\"count\":" << m_commandPalette.Size();
+    oss << "},\"whiteboard\":{";
+    oss << "\"strokes\":" << m_whiteboard.StrokeCount();
     oss << "}}";
     return oss.str();
 }
@@ -774,6 +777,26 @@ void NetMuxFramework::ProcessIncomingPackets() {
                     }
                     if (m_settings.isServer) m_network.SendPacketToGroup(inPkt, inPkt.groupId);
                 }
+            }
+        } else if (inPkt.type == NetMuxPacketType::WhiteboardStroke) {
+            // Reassemble a chunked stroke payload, decode it, and merge it into the shared
+            // canvas via ApplyRemoteStroke. Mirrors the ClipboardSync chunk-reassembly path.
+            if (IsPeerTrusted(peerId, inPkt.type)) {
+                auto& buffer = m_whiteboardReassembly[peerId];
+                if (inPkt.chunkIndex == 0) buffer.clear();
+                int pSize = std::min(inPkt.payloadSize, (int)sizeof(inPkt.payload));
+                buffer.insert(buffer.end(), inPkt.payload, inPkt.payload + pSize);
+                if (inPkt.chunkIndex == inPkt.totalChunks - 1) {
+                    Whiteboard::Stroke stroke;
+                    if (NetMux::DecodeStroke(buffer.data(), buffer.size(), stroke)) {
+                        stroke.authorPeerId = peerId;  // never trust a payload's claimed author
+                        m_whiteboard.ApplyRemoteStroke(stroke);
+                        std::cout << "[Whiteboard] remote stroke from peer " << peerId
+                                  << " (" << stroke.points.size() << " pts)" << std::endl;
+                    }
+                    buffer.clear();
+                }
+                if (m_settings.isServer) m_network.SendPacketToGroup(inPkt, inPkt.groupId);
             }
         } else if (inPkt.type == NetMuxPacketType::Handshake) {
             int size = std::min(inPkt.payloadSize, (int)sizeof(inPkt.payload));
@@ -1116,6 +1139,49 @@ void NetMuxFramework::ProcessStdinCommands() {
                 std::cout << "[DragDrop] drag cancelled" << std::endl;
             }
             m_dragSession.Reset();
+        } else if (cmd == "WBPOINT") {
+            // Add a point to the local peer's in-progress whiteboard stroke (WBPOINT <x> <y>).
+            // The first point opens a stroke; WBEND finalizes + broadcasts it to peers.
+            float x = 0, y = 0;
+            ss >> x >> y;
+            if (!m_whiteboard.HasOpenStroke(m_localId)) {
+                Whiteboard::StrokeStyle style;  // default ink; UI can extend with color/width
+                m_whiteboard.BeginStroke(m_localId, style);
+            }
+            m_whiteboard.AddPoint(m_localId, x, y);
+        } else if (cmd == "WBEND") {
+            // Finalize the local stroke and broadcast it so peers render the same ink.
+            uint64_t id = m_whiteboard.EndStroke(m_localId);
+            if (id == 0) {
+                std::cout << "[Whiteboard] no open stroke to end" << std::endl;
+            } else {
+                const Whiteboard::Stroke* stroke = m_whiteboard.GetStroke(id);
+                if (stroke) {
+                    // Encode once, then chunk across packets (a long stroke can exceed one
+                    // payload). chunkIndex/totalChunks drive reassembly on the far side.
+                    auto bytes = NetMux::EncodeStroke(*stroke);
+                    const size_t CHUNK = 4000;
+                    int total = (int)((bytes.size() + CHUNK - 1) / CHUNK);
+                    if (total == 0) total = 1;
+                    for (int i = 0; i < total; ++i) {
+                        size_t off = i * CHUNK;
+                        size_t n = std::min(CHUNK, bytes.size() - off);
+                        double now = m_loopTimer.ElapsedMilliseconds();
+                        Packet pkt = { m_localId, m_settings.groupId, m_sequenceCounter++, now, NetMuxPacketType::WhiteboardStroke, 0, 0, 0, false, false, 0, 0, 0, false, 0, 0, 1.0f, "", 0 };
+                        pkt.chunkIndex = i;
+                        pkt.totalChunks = total;
+                        if (n > 0) memcpy(pkt.payload, bytes.data() + off, n);
+                        pkt.payloadSize = (int)n;
+                        m_network.SendPacket(pkt);
+                    }
+                    std::cout << "[Whiteboard] stroke " << id << " (" << stroke->points.size()
+                              << " pts) broadcast to peers" << std::endl;
+                }
+            }
+        } else if (cmd == "WBCLEAR") {
+            // Clear the shared canvas locally (peers clear their own via the same command).
+            m_whiteboard.Clear();
+            std::cout << "[Whiteboard] canvas cleared (" << m_whiteboard.StrokeCount() << " strokes)" << std::endl;
         } else {
             // Fallback: route no-arg commands through the palette (HELP, CLEARHISTORY).
             // Unknown ids simply return false (no crash, no silent misroute).
