@@ -32,6 +32,7 @@
 #include "UpdatePlanner.hpp"
 #include "UpdateInstaller.hpp"
 #include "WhiteboardSync.hpp"
+#include "UpdateFeedBuilder.hpp"
 #include "WindowsService.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
@@ -1041,6 +1042,94 @@ void test_windows_service_args() {
         std::exit(1);
     }
     std::cout << "test_windows_service_args passed!" << std::endl;
+}
+
+void test_update_feed_builder() {
+    // End-to-end auto-update closure: feed generation -> plan -> install reproduces the new
+    // contents exactly. This is the round-trip that proves the server side (feed) and client
+    // side (planner + installer) agree on hashes, delta-from markers, and byte layout.
+    std::cout << "Testing UpdateFeedBuilder feed generation + round-trip install..." << std::endl;
+    int okCount = 0;
+    const int total = 15;  // 11 fixed checks + 2 per-delta (deltaFrom) + 2 per-delta (deserialize)
+
+    // A three-file release: two changed (-> delta) and one added (-> full).
+    std::vector<UpdateFeedBuilder::FeedFile> files = {
+        { "bin/app.bin",   "NEW-APP-BYTES", "OLD-APP-BYTES", true },   // changed
+        { "docs/readme",   "HELLO WORLD",   "HELLO",        true },   // changed
+        { "new/lib.dll",   "BRAND NEW",     "",             false },  // added
+    };
+    UpdateFeedBuilder::Feed feed = UpdateFeedBuilder::Build("1.1.0", "1.0.0", files);
+
+    // Manifest: valid, correct version + rollback, 3 entries.
+    if (feed.manifest.IsValid()) ++okCount;
+    if (feed.manifest.Version() == "1.1.0") ++okCount;
+    if (feed.manifest.Files().size() == 3) ++okCount;
+    if (feed.artifacts.size() == 3) ++okCount;
+
+    // Artifact classification: changed files are deltas against 1.0.0; added is full.
+    int deltaCount = 0, fullCount = 0;
+    for (const auto& a : feed.artifacts) {
+        if (a.isDelta) { ++deltaCount; if (a.deltaFrom == "1.0.0") ++okCount; }
+        else           { ++fullCount; }
+    }
+    if (deltaCount == 2) ++okCount;
+    if (fullCount == 1) ++okCount;
+
+    // Each artifact's sha256Hex equals the hash of its NEW content (verify-before-commit
+    // agreement between feed and installer).
+    bool hashesMatch = true;
+    for (const auto& a : feed.artifacts) {
+        std::string want;
+        for (const auto& f : files) if (f.targetPath == a.targetPath) want = f.newContent;
+        if (a.sha256Hex != UpdateFeedBuilder::Sha256Hex(want)) hashesMatch = false;
+    }
+    if (hashesMatch) ++okCount;
+
+    // Round-trip install: BuildPlan -> reconstruct payloads -> ApplyToMap -> new contents.
+    std::map<std::string, std::string> currentHashes = {
+        { "bin/app.bin", UpdateFeedBuilder::Sha256Hex("OLD-APP-BYTES") },
+        { "docs/readme", UpdateFeedBuilder::Sha256Hex("HELLO") },
+    };
+    std::map<std::string, bool> baseAvailable = {
+        { "bin/app.bin", true }, { "docs/readme", true }, { "new/lib.dll", false },
+    };
+    UpdatePlanner::Plan plan = UpdatePlanner::BuildPlan(feed.manifest, currentHashes, baseAvailable);
+
+    // Reconstruct installer payloads from the downloaded artifacts + the held base bytes.
+    std::map<std::string, std::string> oldMap = {
+        { "bin/app.bin", "OLD-APP-BYTES" }, { "docs/readme", "HELLO" },
+    };
+    UpdateInstaller::PayloadMap payload;
+    for (const auto& a : feed.artifacts) {
+        UpdateInstaller::FilePayload fp;
+        if (a.isDelta) {
+            fp.isDelta = true;
+            fp.baseContent = oldMap[a.targetPath];
+            bool ok = false;
+            fp.patch = DeltaPatcher::Deserialize(a.bytes, &ok);
+            if (ok) ++okCount;
+        } else {
+            fp.isDelta = false;
+            fp.fullContent = a.bytes;
+        }
+        payload[a.targetPath] = fp;
+    }
+
+    UpdateInstaller::FileMap fs = {
+        { "bin/app.bin", "OLD-APP-BYTES" }, { "docs/readme", "HELLO" },
+    };
+    UpdateInstaller::Result r = UpdateInstaller::ApplyToMap(fs, plan, payload);
+    if (r.ok) ++okCount;
+    if (fs["bin/app.bin"] == "NEW-APP-BYTES") ++okCount;
+    if (fs["docs/readme"] == "HELLO WORLD") ++okCount;
+    if (fs["new/lib.dll"] == "BRAND NEW") ++okCount;
+
+    std::cout << "UpdateFeedBuilder: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: UpdateFeedBuilder check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_feed_builder passed!" << std::endl;
 }
 
 void test_whiteboard_sync() {
@@ -2224,6 +2313,7 @@ int main() {
     test_drag_drop_session();
     test_autoupdate_pipeline();
     test_update_installer();
+    test_update_feed_builder();
     test_whiteboard_sync();
     test_windows_service_args();
     test_drag_drop_transfer();

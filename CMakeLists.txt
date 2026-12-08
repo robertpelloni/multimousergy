@@ -38,6 +38,7 @@ set(LIB_SOURCES
     src/Whiteboard.cpp
     src/WhiteboardSync.cpp
     src/WindowsService.cpp
+    src/UpdateFeedBuilder.cpp
     src/DeltaPatcher.cpp
     src/UpdateManifest.cpp
     src/UpdatePlanner.cpp
