@@ -1,7 +1,7 @@
 # TODO.md
 
 - [x] Create basic project structure (CMake, src, include).
-- [ ] Implement `DriverInterface` with actual ViGEmBus/Interception SDK linking (Requires .lib/.h).
+- [x] Implement `DriverInterface` with actual ViGEmBus/Interception SDK linking (Done v0.1.95-alpha: SDK vendored at third_party/interception; DriverInterface dynamically loads interception_* and vigem_* via LoadLibrary/GetProcAddress with stub fallback. Runtime activation still needs the kernel driver installed on the target machine via install-interception.exe.)
 - [x] Implement `InputEngine` with `WM_INPUT` and `WH_MOUSE_LL` hooks.
 - [x] Implement `NetworkManager` with automated peer discovery.
 - [x] Implement `OverlayEngine` with Direct3D 11 hardware acceleration.
@@ -30,10 +30,10 @@
  - [x] Implement Delta Compression and Dynamic Driver Loading.
  - [x] Implement ComputeFileSHA256 streaming file hash (v0.1.91-alpha).
  - [x] Fix H.264 MFT linker errors (wmcodecdspuuid.lib).
- - [x] H.264 encoder/decoder MFT fully implemented (verified v0.1.92-alpha — MFT init, DXGI surface buffers, CodecAPI low-latency, ProcessInput/Output).
+ - [x] H.264 encoder/decoder MFT fully implemented (verified v0.1.92-alpha ï¿½ MFT init, DXGI surface buffers, CodecAPI low-latency, ProcessInput/Output).
  - [x] Consolidated CalculateHash to use ComputeFileSHA256 (v0.1.92-alpha).
  - [x] IMFMediaSource webcam capture enumerators fully implemented (MFEnumDeviceSources, friendly name + symbolic link extraction).
- - [ ] Integrate real libwebrtc (replace mock stubs).
+ - [x] ~~Integrate real libwebrtc (replace mock stubs)~~ â€” RESOLVED v0.1.95-alpha as a phantom: webrtc_mock.hpp was 100% unused (0 refs); archived to archive/dead-scaffolding/. NetMux uses a self-contained pipeline (H.264 MFT + SDP/ICE + spatial audio + UDP/TCP transport) instead of Google's ~200MB libwebrtc binary.
 - [x] Refactor UI and Network stacks for robust connection handling.
 - [x] Implement Resolution-Aware Scaling and DPI metadata broadcasting.
 - [x] Establish architectural skeletons for Media Pipeline (MF/WebRTC).
