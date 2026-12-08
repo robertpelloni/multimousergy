@@ -1,6 +1,28 @@
-# NetMux Session Handoff - v0.1.129-alpha
+# NetMux Session Handoff - v0.1.96-alpha
 
-## Session Summary (2026-12-07)
+## Session Summary (2026-12-08, v0.1.95-alpha -> v0.1.96-alpha)
+
+### v0.1.96-alpha: Prometheus /metrics telemetry export
+- **`GET /metrics`** on TelemetryServer serves Prometheus text exposition format (v0.0.4), scrapable by Prometheus / OpenTelemetry collectors.
+- `NetMuxFramework::GetPrometheusMetrics()` renders gauges/counters from the SAME SyncModule/FileTransferEngine state as `GetTelemetryJSON()` (single source of truth, no JSON re-parsing). Wired via `TelemetryServer::SetMetricsProvider()`.
+- Metrics: `netmux_peers_connected`, `netmux_peer_cursor_x/y`, `netmux_peer_latency_ms`, `netmux_peer_drift`, `netmux_peer_corrections_total` (counter), `netmux_peer_selecting`, `netmux_peer_conflict_blocked`, `netmux_transfers_active`, `netmux_transfer_progress_ratio`, `netmux_transfer_complete`. Peer/transfer id as labels; bools as 0/1 gauges.
+- Verified: build green (4 targets), 48 tests pass, all 3 routes (/, /api/status, /metrics) serve correctly.
+- NOTE: `PeerState` has NO `peerId` member — the peer id is the map key (`p.first`) in `GetAllPeers()`. Iterate the map to keep it for metric labels.
+
+### v0.1.95-alpha: Phantom-blocker resolutions
+- **Timer.cpp linter phantom CLEARED**: root cause was clangd lacking `include/` on its search path (`'Timer.hpp' file not found` + 4 cascading 'undeclared identifier'). Fixed via `.clangd` absolute include paths. Code was always valid (MSVC 40/40 clean, tests pass). Lesson: the error text reported `unknown type name 'double'`/`'long long'` — built-in C++ keywords — which is conclusive proof the linter was misconfigured, NOT a code defect. Do not edit correct code to chase such a linter.
+- **libwebrtc blocker was a PHANTOM**: `webrtc_mock.hpp` (empty PeerConnection/DataChannel/Track stubs) was 100% unused (0 refs in WebRTCManager). Archived to `archive/dead-scaffolding/`. NetMux uses a self-contained pipeline (H.264 MFT + SDP/ICE + spatial audio + UDP/TCP) — deliberately NOT Google's ~200MB libwebrtc binary.
+- **Version governance fixed**: CMakeLists said `0.1.129` (stray collision), binary reported stale `v0.1.94-alpha`. All reconciled to VERSION.md single source of truth. CHANGELOG had duplicate `0.1.95-alpha`/`0.1.94-alpha` tags (2026-11-04 fork lineage) renumbered to `0.1.90.1`/`0.1.89.1`.
+
+### CRITICAL: Build hangs / silent failures — root cause found
+Builds appeared to "hang" (timeout, empty output, binary not regenerated). Two distinct root causes:
+1. **Stuck process pile-up**: timed-out `cmd`/`ninja`/`cl`/`link`/`cmake` processes accumulate and cause resource contention that makes subsequent builds hang. Fix: `Get-Process cmd,ninja,cl,link,cmake | Stop-Process -Force` BEFORE rebuilding. Do NOT kill `typescript-language-server.cmd` (the LSP harness).
+2. **MSVC environment not loaded**: running `ninja` directly WITHOUT `vcvars64.bat` produces `fatal error C1083: Cannot open include file: 'map'/'string'/'winsock2.h'` — these are STANDARD library/SDK headers, and the missing-include error means the compiler lacks its INCLUDE/LIB paths, NOT that code is broken. ALWAYS load vcvars64.bat first (VS 18 Insiders path: `C:\Program Files\Microsoft Visual Studio\18\Insiders\VC\Auxiliary\Build\vcvars64.bat`) and add `C:\w64devkit\bin` to PATH for ninja.
+3. Also seen: cygwin fork errors (`child_copy: dll data read copy failed`) intermittently break `cmd //c` from bash. Prefer PowerShell `cmd /c "call ..."` for builds when bash `cmd //c` hangs.
+
+---
+
+## Prior Session Summary (2026-12-07)
 
 ### Version: v0.1.90-alpha -> v0.1.92-alpha
 
@@ -29,7 +51,7 @@
 - Full UI tooltip coverage: all 27 controls have contextual help (label ? icons + title attributes)
 - build.bat fixed to use Ninja+MSVC incremental build (was MSBuild which fails non-interactively)
 - IDEAS.md expanded with aggressive architecture/feature/ops ideas
-- Verified: server mode, client mode, GDI fallback, help � all pass clean
+- Verified: server mode, client mode, GDI fallback, help � all pass clean
 - System tray initializes cleanly in all modes
 
 ### Build: MSVC 19.51 + Ninja, 39/39 targets, all tests pass
