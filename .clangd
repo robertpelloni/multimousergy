@@ -1,17 +1,16 @@
 # clangd / pi-lens configuration for NetMux
 #
-# The linter was reporting "'Timer.hpp' file not found" and cascading
-# "unknown type name 'Timer'" errors because it had no compile database and
-# no knowledge of the project's include/ directory. MSVC built cleanly (the
-# build system passes -Iinclude), but the language server resolved headers
-# against a bare directory. This file points clangd at the generated compile
-# database (build/compile_commands.json, produced by CMAKE_EXPORT_COMPILE_COMMANDS)
-# and adds the include path as a fallback, so all #include "..." headers resolve.
+# The linter reported "'Timer.hpp' file not found" / "AuthModule.hpp: No such file
+# or directory" and cascaded "undeclared identifier" errors because clangd had no
+# compile database and no knowledge of the project's include/ directory. MSVC built
+# cleanly (the build system passes -Iinclude), but the language server resolved
+# headers against a bare directory. Absolute paths below ensure clangd finds the
+# generated compile database and the include dirs regardless of its working dir.
 CompileFlags:
-  CompilationDatabase: build
+  CompilationDatabase: C:/Users/hyper/workspace/multimousergy/build
   Add:
-    - -Iinclude
-    - -Ithird_party/interception/include
+    - -IC:/Users/hyper/workspace/multimousergy/include
+    - -IC:/Users/hyper/workspace/multimousergy/third_party/interception/include
     - -std=c++17
     - -DWIN32
     - -D_WINDOWS
