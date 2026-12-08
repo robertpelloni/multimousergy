@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.102-alpha] - 2026-12-08
+
+### Added
+
+- **Multi-User Whiteboard** (`Whiteboard` class): collaborative stroke-based drawing layer over the network cursor — the data model only (no rendering, no network), matching the transport-agnostic/unit-testable shape of ClipboardHistory/CommandPalette/SessionRecorder/CursorTheme. A stroke is a colored polyline (id + authorPeerId + style + points); per-peer BeginStroke/AddPoint/EndStroke handles concurrent drawers; RemoveStroke/RedoStroke is a bounded operation-stack undo (flat memory regardless of canvas complexity); HitTest (squared-distance) finds ink near a point; ExportStrokes gives a deterministic insertion-order snapshot for replay to a joining peer and ApplyRemoteStroke ingests remote edits (re-mints ids, drops non-finite points so one bad packet can't corrupt the canvas). Coordinates are float logical pixels in SyncModule's shared virtual-screen space so strokes land in the same relative place across resolution/DPI mixes. `test_whiteboard`: 18 assertions covering style validation, concurrent peers, undo/redo, hit-test, export, remote-ingest, and clear.
+
 ## [0.1.101-alpha] - 2026-12-08
 
 ### Added
@@ -33,7 +39,9 @@
 - **Shared Clipboard History** (`ClipboardHistory` class): bounded ring buffer (capacity-clamped, oldest-evicted) with case-insensitive substring search, monotonic entry ids, dedup bump-to-recent, `GetById`/`Remove`/`Clear`, mutex-guarded for OS-hook + UI/network threads. Transport-agnostic (unit-testable without network) with a `ClearPeerEntries` seam for future per-peer tagging. `test_clipboard_history`: 15 assertions covering ordering, dedup, capacity eviction, case-insensitive search, id stability, remove/clear, and empty-input guard.
 
 ## [0.1.97-alpha] - 2026-12-08
+
 ### Added
+
 - **Bandwidth-adaptive bitrate (AIMD)** leveraging the existing H.264 MFT `ICodecAPI` hooks:
   - `VideoEncoder::SetBitrate()`: runtime rate retune via `CODECAPI_AVEncCommonMeanBitRate` without an encoder restart (no dropped frames / quality spike); mirrors `MF_MT_AVG_BITRATE` for downstream consistency; clamps to `[0.25 Mbps, 20 Mbps]`.
   - `VideoEncoder::RecommendBitrate()`: pure AIMD congestion-control decision (multiplicative decrease on loss > 2% or RTT > 150 ms, severity-scaled; additive increase on clean conditions). Platform-independent and unit-testable; NaN/negative-input hardened. Cross-platform CI stub included.

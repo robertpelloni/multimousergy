@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(NetMux VERSION 0.1.101 LANGUAGES CXX)
+project(NetMux VERSION 0.1.102 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ set(LIB_SOURCES
     src/ClipboardModule.cpp
     src/ClipboardHistory.cpp
     src/CursorTheme.cpp
+    src/Whiteboard.cpp
     src/SessionRecorder.cpp
     src/CommandPalette.cpp
     src/D3D11Overlay.cpp
