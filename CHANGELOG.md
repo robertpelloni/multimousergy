@@ -1,3 +1,9 @@
+## [0.1.112-alpha] - 2026-12-08
+
+### Added
+
+- **VoiceOverlay core** (cursor-focus voice binding + audio ring buffer): the pure, testable core of the Voice Overlay feature (audio bound to cursor focus areas). Distinct from the existing continuous spatial-audio pan (`WebRTCManager::CalculateSpatialAudioGain` by x/y) — this is the discrete model: which named focus region a peer's voice belongs to, so the overlay can show who is speaking in each shared area and audio can be focus-gated. `AudioRingBuffer` is a bounded single-producer sample buffer (what WASAPI capture will feed): fixed capacity, overwrite-oldest on overflow with a lifetime drop counter. `VoiceOverlay` manages named rectangular focus regions in SyncModule's shared normalized space + per-peer stream state (active/muted/gain): `UpdatePeerCursor` rebinds voice to the region a cursor is over (or unbinds), `SpeakingInRegion` returns the active+unmuted+bound set, `RemoveRegion` unbinds affected peers. `test_voice_overlay`: 22 assertions covering ring write/read/overflow-drop, region-registration guards, cursor bind/unbind, the speaking set, and region-removal unbinding. WASAPI mic capture + overlay rendering remain (need a live mic + UI).
+
 ## [0.1.111-alpha] - 2026-12-08
 
 ### Added
