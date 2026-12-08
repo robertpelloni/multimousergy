@@ -5,7 +5,6 @@
  * is monotonic and guaranteed non-decreasing, critical for frame timing and
  * latency measurement where negative deltas would corrupt drift calculations.
  */
-// pi-lens-ignore: clang:pp_file_not_found
 #include "Timer.hpp"
 
 Timer::Timer() {
@@ -22,7 +21,6 @@ double Timer::ElapsedMilliseconds() const {
     return elapsed.count();
 }
 
-// pi-lens-ignore: clang:undeclared_var_use
 long long Timer::ElapsedMicroseconds() const {
     auto endTime = std::chrono::high_resolution_clock::now();
     auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(endTime - m_startTime);
