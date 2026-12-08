@@ -33,6 +33,7 @@
 #include "UpdateInstaller.hpp"
 #include "WhiteboardSync.hpp"
 #include "UpdateFeedBuilder.hpp"
+#include "VoiceOverlay.hpp"
 #include "WindowsService.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
@@ -1042,6 +1043,77 @@ void test_windows_service_args() {
         std::exit(1);
     }
     std::cout << "test_windows_service_args passed!" << std::endl;
+}
+
+void test_voice_overlay() {
+    // Voice Overlay's pure core: the bounded audio ring buffer (what WASAPI capture feeds) and
+    // the cursor->focus-region voice binding that drives the overlay + focus-gated audio. Both
+    // are transport-agnostic and need no mic/WebRTC, so this locks the model the UI will query.
+    std::cout << "Testing VoiceOverlay focus binding + audio ring buffer..." << std::endl;
+    int okCount = 0;
+    const int total = 22;
+
+    // --- AudioRingBuffer: basic write/read/availability ---
+    {
+        AudioRingBuffer ring(8);
+        if (ring.Capacity() == 8) ++okCount;
+        if (ring.Available() == 0 && ring.FreeSpace() == 8) ++okCount;
+        int16_t in[5] = {1, 2, 3, 4, 5};
+        if (ring.Write(in, 5) == 5) ++okCount;
+        if (ring.Available() == 5) ++okCount;
+        int16_t out[8] = {};
+        if (ring.Read(out, 8) == 5) ++okCount;
+        bool match = true;
+        for (int i = 0; i < 5; ++i) if (out[i] != in[i]) match = false;
+        if (match) ++okCount;
+        if (ring.Available() == 0) ++okCount;
+    }
+    // --- AudioRingBuffer: overflow keeps the newest + counts drops ---
+    {
+        AudioRingBuffer ring(4);
+        int16_t in[6] = {1, 2, 3, 4, 5, 6};
+        if (ring.Write(in, 6) == 4) ++okCount;       // only the last 4 fit
+        if (ring.DroppedSamples() == 2) ++okCount;   // 2 oldest dropped
+        int16_t out[4] = {};
+        ring.Read(out, 4);
+        if (out[0] == 3 && out[1] == 4 && out[2] == 5 && out[3] == 6) ++okCount;  // newest tail
+    }
+    // --- VoiceOverlay: region registration + cursor-driven binding ---
+    {
+        VoiceOverlay vo;
+        VoiceOverlay::FocusRegion r1{ "r1", 0, 0, 100, 100 };
+        VoiceOverlay::FocusRegion r2{ "r2", 100, 0, 100, 100 };
+        if (vo.AddRegion(r1)) ++okCount;
+        if (vo.AddRegion(r2)) ++okCount;
+        if (!vo.AddRegion(r1)) ++okCount;                    // duplicate id rejected
+        if (!vo.AddRegion({ "", 0, 0, 1, 1 })) ++okCount;    // blank id rejected
+        if (vo.RegionCount() == 2) ++okCount;
+        if (vo.UpdatePeerCursor(1, 50, 50) == "r1") ++okCount;
+        if (vo.UpdatePeerCursor(1, 150, 50) == "r2") ++okCount;
+        if (vo.UpdatePeerCursor(1, 500, 500) == "") ++okCount;  // off all regions -> unbound
+
+        // Speaking set = active + not muted + bound to the region.
+        vo.UpdatePeerCursor(2, 50, 50);
+        vo.SetStreamActive(2, true);
+        vo.SetStreamMuted(2, false);
+        if (vo.SpeakingInRegion("r1").size() == 1) ++okCount;
+        vo.SetStreamMuted(2, true);
+        if (vo.SpeakingInRegion("r1").empty()) ++okCount;    // muted -> not speaking
+
+        // Removing a region un-binds any peer pointing at it.
+        vo.UpdatePeerCursor(3, 50, 50);
+        vo.SetStreamActive(3, true);
+        if (vo.PeerFocusRegion(3) == "r1") ++okCount;
+        vo.RemoveRegion("r1");
+        if (vo.PeerFocusRegion(3) == "") ++okCount;
+    }
+
+    std::cout << "VoiceOverlay: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: VoiceOverlay check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_voice_overlay passed!" << std::endl;
 }
 
 void test_update_feed_builder() {
@@ -2314,6 +2386,7 @@ int main() {
     test_autoupdate_pipeline();
     test_update_installer();
     test_update_feed_builder();
+    test_voice_overlay();
     test_whiteboard_sync();
     test_windows_service_args();
     test_drag_drop_transfer();
