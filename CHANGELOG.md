@@ -1,5 +1,9 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.96-alpha] - 2026-12-08
+### Added
+- **Prometheus `/metrics` telemetry export** (`GET /metrics` on TelemetryServer, text exposition format v0.0.4): `NetMuxFramework::GetPrometheusMetrics()` renders gauges/counters from the same SyncModule/FileTransferEngine state as `GetTelemetryJSON()` (single source of truth). Metrics: `netmux_peers_connected`, `netmux_peer_cursor_x/y`, `netmux_peer_latency_ms`, `netmux_peer_drift`, `netmux_peer_corrections_total` (counter), `netmux_peer_selecting`, `netmux_peer_conflict_blocked`, `netmux_transfers_active`, `netmux_transfer_progress_ratio`, `netmux_transfer_complete`. Peer/transfer id as labels; booleans as 0/1 gauges. Wire-compatible with Prometheus and OpenTelemetry collectors.
+
 ## [0.1.95-alpha] - 2026-12-08
 ### Added
 - Interception driver SDK vendored and linked (third_party/interception: x64+x86 lib/dll + header)

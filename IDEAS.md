@@ -29,6 +29,6 @@
 
 ### Operational
 - **Windows Service Mode**: Run as a background Windows service with tray management, auto-start on boot.
-- **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry — expose via local HTTP server).
+- **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry ï¿½ expose via local HTTP server).
 - **Auto-Update**: Delta patching via the existing file transfer chunking protocol.
-- **Telemetry Export**: Prometheus/OpenTelemetry metrics endpoint for the perf logs already being generated.
+- **Telemetry Export**: Prometheus/OpenTelemetry metrics endpoint for the perf logs already being generated. â€” **DELIVERED (2026-12-08, v0.1.96-alpha)**: `GET /metrics` on the TelemetryServer serves Prometheus text exposition (v0.0.4) via `GetPrometheusMetrics()`, wired through `SetMetricsProvider`. Includes peer/transfer gauges + counters with id labels.
