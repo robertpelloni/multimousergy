@@ -140,6 +140,13 @@ bool TelemetryServer::Start(int port, std::function<std::string()> telemetryProv
     return true;
 }
 
+void TelemetryServer::SetMetricsProvider(std::function<std::string()> metricsProvider) {
+    // Guarded by the same mutex as m_provider since HandleClient reads both
+    // under one lock. Set after Start() so a single lock covers lifecycle.
+    std::lock_guard<std::mutex> lock(m_providerMutex);
+    m_metricsProvider = std::move(metricsProvider);
+}
+
 void TelemetryServer::Stop() {
     if (!m_running) return;
     m_running = false;
@@ -179,7 +186,14 @@ void TelemetryServer::HandleClient(SOCKET client) {
     std::string response;
     std::string contentType = "text/plain";
 
-    if (request.find("GET /api/status") != std::string::npos) {
+    if (request.find("GET /metrics") != std::string::npos) {
+        // Prometheus text exposition format (version 0.0.4). Scraped by
+        // Prometheus / OpenTelemetry collectors. Kept in the same single-request
+        // pattern as /api/status: generate on demand so gauges reflect live state.
+        contentType = "text/plain; version=0.0.4; charset=utf-8";
+        std::lock_guard<std::mutex> lock(m_providerMutex);
+        response = m_metricsProvider ? m_metricsProvider() : "# metrics provider not configured\n";
+    } else if (request.find("GET /api/status") != std::string::npos) {
         contentType = "application/json";
         std::lock_guard<std::mutex> lock(m_providerMutex);
         response = m_provider ? m_provider() : "{}";

@@ -152,7 +152,10 @@ bool NetMuxFramework::Initialize(const AppSettings& settings) {
 
     // Start HTTP telemetry dashboard (localhost only, port 8377).
     // Provides browser-based monitoring without Electron dependency.
+    // Serves three routes: / (HTML dashboard), /api/status (JSON), /metrics
+    // (Prometheus text exposition) — all from the same live framework state.
     m_telemetryServer.Start(8377, [this]() { return GetTelemetryJSON(); });
+    m_telemetryServer.SetMetricsProvider([this]() { return GetPrometheusMetrics(); });
 
     m_running = true;
     return true;
@@ -371,6 +374,77 @@ void NetMuxFramework::UpdateSessionMetadata(const std::string& name, unsigned in
     std::cout << "[Framework] Local session updated: " << name << " (Group: " << groupId << ")" << std::endl;
 }
 
+
+// Returns Prometheus text exposition format (v0.0.4) for GET /metrics, scraped
+// by Prometheus / OpenTelemetry collectors. Pulls from the same SyncModule and
+// FileTransferEngine state as GetTelemetryJSON so the two never disagree, but
+// renders named gauges/counters instead of re-parsing the JSON. Metric naming
+// follows Prometheus convention: netmux_<noun>_<unit>, with peer/transfer id as a
+// label rather than in the metric name (keeps cardinality controllable).
+std::string NetMuxFramework::GetPrometheusMetrics() {
+    std::ostringstream oss;
+    std::map<unsigned long long, PeerState> peers = m_sync.GetAllPeers();
+
+    // Excluding the local id, matching GetTelemetryJSON's peer view. The peer id
+    // is the map key (PeerState carries no id field), so we iterate the map
+    // directly to keep it available for metric labels.
+    auto isRemote = [this](unsigned long long id) { return id != m_localId; };
+    size_t remoteCount = 0;
+    for (auto& p : peers) if (isRemote(p.first)) ++remoteCount;
+
+    // ---- Peer gauges ----
+    oss << "# HELP netmux_peers_connected Number of remote peers currently connected.\n";
+    oss << "# TYPE netmux_peers_connected gauge\n";
+    oss << "netmux_peers_connected " << remoteCount << "\n";
+
+    // Cursor position (raw normalized coordinates).
+    oss << "# HELP netmux_peer_cursor_x Peer cursor X coordinate.\n";
+    oss << "# TYPE netmux_peer_cursor_x gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_cursor_x{peer_id=\"" << p.first << "\"} " << p.second.x << "\n";
+    oss << "# HELP netmux_peer_cursor_y Peer cursor Y coordinate.\n";
+    oss << "# TYPE netmux_peer_cursor_y gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_cursor_y{peer_id=\"" << p.first << "\"} " << p.second.y << "\n";
+
+    oss << "# HELP netmux_peer_latency_ms Peer round-trip latency in milliseconds.\n";
+    oss << "# TYPE netmux_peer_latency_ms gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_latency_ms{peer_id=\"" << p.first << "\"} " << p.second.latency << "\n";
+
+    oss << "# HELP netmux_peer_drift Peer cursor drift from authoritative position.\n";
+    oss << "# TYPE netmux_peer_drift gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_drift{peer_id=\"" << p.first << "\"} " << p.second.drift << "\n";
+
+    // Authoritative corrections behave as a monotonic counter over the session.
+    oss << "# HELP netmux_peer_corrections_total Authoritative cursor corrections applied to this peer.\n";
+    oss << "# TYPE netmux_peer_corrections_total counter\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_corrections_total{peer_id=\"" << p.first << "\"} " << p.second.authoritativeCorrections << "\n";
+
+    // Boolean states as 0/1 gauges (Prometheus has no bool type).
+    oss << "# HELP netmux_peer_selecting Whether the peer has an active drag selection (0 or 1).\n";
+    oss << "# TYPE netmux_peer_selecting gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_selecting{peer_id=\"" << p.first << "\"} " << (p.second.isSelecting ? 1 : 0) << "\n";
+    oss << "# HELP netmux_peer_conflict_blocked Whether the peer is conflict-blocked (0 or 1).\n";
+    oss << "# TYPE netmux_peer_conflict_blocked gauge\n";
+    for (auto& p : peers) if (isRemote(p.first)) oss << "netmux_peer_conflict_blocked{peer_id=\"" << p.first << "\"} " << (p.second.isConflictBlocked ? 1 : 0) << "\n";
+
+    // ---- File transfer gauges ----
+    auto activeTransfers = m_fileTransfer.GetActiveTransfers();
+    oss << "# HELP netmux_transfers_active Number of file transfers currently tracked.\n";
+    oss << "# TYPE netmux_transfers_active gauge\n";
+    oss << "netmux_transfers_active " << activeTransfers.size() << "\n";
+
+    oss << "# HELP netmux_transfer_progress_ratio File transfer completion ratio (0.0 to 1.0).\n";
+    oss << "# TYPE netmux_transfer_progress_ratio gauge\n";
+    for (auto const& [tId, tStatus] : activeTransfers) {
+        oss << "netmux_transfer_progress_ratio{transfer_id=\"" << tId << "\"} " << tStatus.progress << "\n";
+    }
+    oss << "# HELP netmux_transfer_complete Whether the transfer is complete (0 or 1).\n";
+    oss << "# TYPE netmux_transfer_complete gauge\n";
+    for (auto const& [tId, tStatus] : activeTransfers) {
+        oss << "netmux_transfer_complete{transfer_id=\"" << tId << "\"} " << (tStatus.isComplete ? 1 : 0) << "\n";
+    }
+
+    return oss.str();
+}
 
 // Returns the current telemetry JSON. This is the single source of truth for
 // both stdout output (headless mode) and the HTTP dashboard (TelemetryServer).

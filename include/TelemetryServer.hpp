@@ -40,6 +40,13 @@ public:
 
     bool IsRunning() const { return m_running; }
 
+    // Optional Prometheus/OpenTelemetry metrics provider for GET /metrics.
+    // Rendered in Prometheus text exposition format (version 0.0.4). Set after
+    // Start(); if unset, /metrics returns a 503-style empty body rather than
+    // failing the route. Keeps metrics generation in the framework (single source
+    // of truth alongside GetTelemetryJSON) instead of re-parsing JSON here.
+    void SetMetricsProvider(std::function<std::string()> metricsProvider);
+
 private:
     void AcceptLoop();
     void HandleClient(SOCKET client);
@@ -51,5 +58,6 @@ private:
     std::thread m_acceptThread;
     std::atomic<bool> m_running;
     std::function<std::string()> m_provider;
+    std::function<std::string()> m_metricsProvider;
     std::mutex m_providerMutex;
 };

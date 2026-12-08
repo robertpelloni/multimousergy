@@ -50,6 +50,11 @@ public:
     // Returns the current telemetry JSON (same format as stdout). Used by
     // TelemetryServer to serve live dashboard data without duplicating logic.
     std::string GetTelemetryJSON();
+    // Returns Prometheus text exposition format (v0.0.4) for GET /metrics.
+    // Pulls from the same SyncModule/FileTransferEngine state as GetTelemetryJSON
+    // (single source of truth) but renders gauges/counters for scraping rather
+    // than re-parsing the JSON. Wired via TelemetryServer::SetMetricsProvider.
+    std::string GetPrometheusMetrics();
     bool QueueFileTransfer(const std::string& filePath, unsigned long long targetPeerId = 0);
     bool QueueBatchFileTransfer(const std::vector<std::string>& filePaths, unsigned long long targetPeerId = 0);
 
