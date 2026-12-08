@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.107-alpha] - 2026-12-08
+
+### Added
+
+- **Drag-Drop → Transfer glue** (`DragDropTransfer` class): closes the last mile of file drag-and-drop — turns a resolved `DragDropSession` drop into an actual `FileTransferEngine` batch transfer (a `Dropped` state alone was inert). Split into a pure routing decision (`PlanTransfer`: validates the session is really Dropped with a real target peer and non-blank paths, extracts source paths + target peer) and a side-effecting `Execute` (forwards to `FileTransferEngine::StartBatchTransfer`, which owns framing + integrity). Transport-agnostic; header keeps a forward decl so the routing logic tests without the transfer engine's Packet/OS surface. `test_drag_drop_transfer`: 9 assertions covering plan-rejection for Idle/Dragging/Cancelled, correct peer+paths from a resolved drop, drop-to-peer-0 rejection, a real Execute via a temp file, Execute rejection on non-dropped, and blank-path rejection.
+
 ## [0.1.106-alpha] - 2026-12-08
 
 ### Added
