@@ -278,3 +278,68 @@ Builds appeared to "hang" (timeout, empty output, binary not regenerated). Two d
 ## Notes for Successor
 - All Milestone 6 items (H.264 codecs, WebRTC native integration, spatial audio, and integrated video chat stream synchronizer), drag-and-drop file transfer pipeline, configurable destination directory, multi-team TCP stream group routing, collaborative multi-selection intersection detection, and dynamic minimap selection dimensional styling are fully implemented and verified.
 - The Electron frontend runs headless C++ netmux instances and consumes JSON telemetry via stdout.
+
+---
+
+# Session Handoff — 2026-12-08 (autonomous integration pass)
+
+## Authoritative State (correcting the stale block above)
+- **Version**: `v0.1.107-alpha` (source of truth: `VERSION.md`; the earlier `v0.1.127` note was stale).
+- **Build**: CMake + Ninja + MSVC (VS 18 Insiders via `vcvars64.bat`). Clean 40-target build.
+- **Tests**: `NetMuxTests.exe` — 57 tests, ~110 explicit `++okCount` checks + 329 `assert()` calls, **all enforced**. All green.
+
+## Non-Obvious Learnings (things a successor must know)
+
+1. **TEST ASSERTIONS WERE DEAD UNDER NDEBUG (critical).** The suite builds with
+   `CMAKE_BUILD_TYPE=Release` → `/DNDEBUG` → every `assert()` compiled to `((void)0)`.
+   "All tests passed!" had been verifying almost nothing. Fixed by `#undef NDEBUG` before
+   `#include <cassert>` at the top of `tests/test_main.cpp`. This immediately exposed 3
+   real bugs the dead asserts hid (nonexistent `CommandPalette::Empty`; two tests asserting
+   impossible nullptr-encode behavior). The pure-model tests use an explicit
+   `if (okCount != total) std::exit(1)` fail-hard pattern precisely because `assert` is
+   NDEBUG-vulnerable. **When adding tests, use the fail-hard counter, not bare assert, for
+   the count check.**
+
+2. **Whiteboard source files were untracked.** `include/Whiteboard.hpp` + `src/Whiteboard.cpp`
+   were built, in CMakeLists, and tested but never `git add`-ed — a silent progress-loss
+   risk. Recovered in commit `d2f8cf4`. **Always verify new source files are tracked, not
+   just built.**
+
+3. **Phantom LSP "No such file" errors are a known false-positive class.** `lens_diagnostics`
+   persistently reports `X.hpp: No such file or directory` for every newly-authored
+   header/source pair (SessionRecorder, CommandPalette, CursorTheme, Whiteboard, DeltaPatcher,
+   UpdateManifest, UpdatePlanner, DragDropSession, DragDropTransfer, SyncModule). MSVC
+   compiles those exact files clean **every build** — conclusively disproven. These are
+   stale-revision late-runner artifacts from `compile_commands.json` lag. Ignore them; the
+   build is the ground truth.
+
+4. **`ConfigManager.hpp` transitive-include trap.** An unused-include check flagged
+   `ConfigManager.hpp` in `NetMuxFramework.hpp` (header doesn't use it). Removing it broke
+   `main.cpp` (C2065) because `main.cpp` used `ConfigManager` **transitively**. Proper fix
+   (include-what-you-use): removed from the header, added `#include "ConfigManager.hpp"`
+   directly to `main.cpp`. **A "not used directly in this header" verdict does not mean the
+   include is globally unused — check downstream consumers before removing.**
+
+5. **Recurring advisory noise (ignore).** `typos:unknown` flags `AIMD` (correct acronym —
+   Additive Increase Multiplicative Decrease); `*-silent (diagnostics incomplete)` variants
+   are tooling wait-budget artifacts (ast-grep/opengrep/marksman/cmake/cpp). Markdownlint
+   MD024 (`### Added` repeated per version) and MD013 (long lines) reflect deliberate
+   CHANGELOG conventions. None are defects.
+
+## This Session's Work
+- **Repo sanitization**: reconciled all feature branches (all fully merged or redundant —
+  `jules-implement-x11-frame-capture` had a `ComputeFileSHA256` already superseded by
+  main's cleaner streaming version; nothing needed merging). No submodules. Memory/db/doc
+  files all tracked.
+- **Docs reconciled**: ROADMAP "Current Status" refreshed v0.1.92 → v0.1.107; TODO gained
+  Recently-Completed + Next-Steps sections.
+- **Models wired into the live event loop** (previously tested-but-orphaned pure models):
+  - `ClipboardHistory` → populated on incoming ClipboardSync reassembly-complete; size/capacity in telemetry.
+  - `SessionRecorder` → records outgoing packets in ProcessOutgoingPackets; `RECORD start|stop` stdin command; `sessionRecording.active` in telemetry.
+
+## Remaining Real Gaps (all need OS integration / live target)
+- Auto-update installer/apply step (real file I/O + atomic swap + rollback). Pure core done.
+- Windows Service Mode (SCM integration). Voice Overlay (WASAPI). Interception kernel driver
+  activation (external: `install-interception.exe`, admin + reboot).
+- Wire remaining models (Whiteboard, CommandPalette, DragDropSession/Transfer) into the UI/event loop.
+- Cross-platform drivers: uinput (Linux) / CGEvent (macOS) are stubbed.
