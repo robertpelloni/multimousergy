@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.103-alpha] - 2026-12-08
+
+### Added
+
+- **Delta Patching (auto-update core)** (`DeltaPatcher` class): block-based binary delta encoding that computes a compact patch of only-changed regions between an old and new blob and reconstructs the new one byte-for-byte — pairs with `FileTransferEngine` (moves patch bytes) + `AuthModule` SHA-256 (block hashing). Pure and transport-agnostic (no network/files/OS), same unit-testable shape as the other pure models. A patch is COPY/INSERT ops; `Serialize`/`Deserialize` round-trips exactly for transport framing; `PatchSize` reports transfer savings. Validation: COPY ops bounds-checked (corrupt patch → clean empty result), `Deserialize` rejects malformed/truncated input, blockSize 0 falls back to default. `test_delta_patcher`: 14 assertions covering identical/small-edit/append/disjoint/empty-both/custom-block-size round-trips, savings, serialize round-trip, and malformed/truncated/out-of-bounds rejection.
+
 ## [0.1.102-alpha] - 2026-12-08
 
 ### Added
