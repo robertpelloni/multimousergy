@@ -470,7 +470,7 @@
                 <span class="status-dot" id="statusDot"></span>
                 <span id="statusLabel">Offline</span>
             </div>
-            <button class="btn-secondary" id="saveCfgBtn" onclick="saveActiveConfig()">Save Config</button>
+            <button class="btn-secondary" id="saveCfgBtn" onclick="saveActiveConfig()" title="Save all configuration values to netmux.cfg for persistent storage.">Save Config</button>
             <button class="btn-secondary" onclick="quitApplication()">Exit App</button>
         </div>
     </header>
@@ -487,8 +487,8 @@
                 </div>
 
                 <div class="role-switch">
-                    <button type="button" class="role-btn active" id="btnRoleClient" onclick="setMode('client')">Client Peer</button>
-                    <button type="button" class="role-btn" id="btnRoleServer" onclick="setMode('server')">Server Host</button>
+                    <button type="button" class="role-btn active" id="btnRoleClient" onclick="setMode('client')" title="Client mode — connects to a remote server.">Client Peer</button>
+                    <button type="button" class="role-btn" id="btnRoleServer" onclick="setMode('server')" title="Server mode — authoritative host for peer sessions.">Server Host</button>
                 </div>
 
                 <div class="form-row" id="remoteIpGroup">
@@ -529,8 +529,8 @@
                 </div>
 
                 <div style="margin-top: 6px;">
-                    <button type="button" class="btn-primary" id="startBtn" onclick="toggleEngine(true)">Start MultiMousergy</button>
-                    <button type="button" class="btn-danger" id="stopBtn" onclick="toggleEngine(false)">Stop Engine</button>
+                    <button type="button" class="btn-primary" id="startBtn" onclick="toggleEngine(true)" title="Initialize networking, overlay, capture pipeline, and begin session.">Start MultiMousergy</button>
+                    <button type="button" class="btn-danger" id="stopBtn" onclick="toggleEngine(false)" title="Gracefully shut down all subsystems and close connections.">Stop Engine</button>
                 </div>
             </div>
 
@@ -546,10 +546,10 @@
                         <div style="display: flex; gap: 14px; margin-top: 4px;">
                             <label class="checkbox-label">
                                 <input type="radio" name="boundaryEdge" id="edgeLeft" value="left" checked onchange="updateBoundaryVisual()"> Left Edge
-                            </label>
+                             <span class="tooltip-tag" data-tooltip="Cursor hops to the left edge monitor.">?</span></label>
                             <label class="checkbox-label">
                                 <input type="radio" name="boundaryEdge" id="edgeRight" value="right" onchange="updateBoundaryVisual()"> Right Edge
-                            </label>
+                             <span class="tooltip-tag" data-tooltip="Cursor hops to the right edge monitor.">?</span></label>
                         </div>
                     </div>
                     <div class="form-col">
@@ -557,7 +557,7 @@
                         <input type="number" id="boundaryX" value="1919" oninput="updateBoundaryVisual()">
                     </div>
                     <div class="form-col">
-                        <label for="boundaryY">Trigger Y</label>
+                        <label for="boundaryY">Trigger Y <span class="tooltip-tag" data-tooltip="Boundary threshold Y coordinate.">?</span></label>
                         <input type="number" id="boundaryY" value="0">
                     </div>
                 </div>
@@ -583,7 +583,7 @@
                         </select>
                     </div>
                     <div class="form-col">
-                        <label for="cursorScale">Cursor Scale Factor</label>
+                        <label for="cursorScale">Cursor Scale Factor <span class="tooltip-tag" data-tooltip="Visual scale factor for the remote cursor overlay (1.0 = native size).">?</span></label>
                         <input type="number" id="cursorScale" value="1.0" step="0.1" min="0.5" max="3.0">
                     </div>
                 </div>
@@ -592,14 +592,14 @@
                     <div class="form-col">
                         <label>Peer Cursor Color</label>
                         <div class="color-row">
-                            <input type="color" id="peerColorPicker" value="#ff3838" onchange="updatePeerColorFromPicker(this.value)">
+                            <input type="color" id="peerColorPicker" value="#ff3838" onchange="updatePeerColorFromPicker(this.value)" title="Color shown for this machine on remote peers.">
                             <span id="peerColorText" style="font-size: 11px; font-family: monospace;">#ff3838</span>
                         </div>
                     </div>
                     <div class="form-col">
                         <label>Selection Box Color</label>
                         <div class="color-row">
-                            <input type="color" id="selColorPicker" value="#0078d7" onchange="updateSelColorFromPicker(this.value)">
+                            <input type="color" id="selColorPicker" value="#0078d7" onchange="updateSelColorFromPicker(this.value)" title="Color for collaborative selection rectangles.">
                             <span id="selColorText" style="font-size: 11px; font-family: monospace;">#0078d7</span>
                         </div>
                     </div>
@@ -637,10 +637,10 @@
                 </label>
                 <label class="checkbox-label">
                     <input type="checkbox" id="autoConnect" checked> Auto-Connect on Startup
-                </label>
+                 <span class="tooltip-tag" data-tooltip="Automatically connect to the configured remote host on startup.">?</span></label>
                 <label class="checkbox-label">
                     <input type="checkbox" id="startMinimized"> Start Minimized to System Tray
-                </label>
+                 <span class="tooltip-tag" data-tooltip="Launch the application minimized to the system tray.">?</span></label>
             </div>
 
             <!-- 5. Collaborative File Transfer Dropzone -->

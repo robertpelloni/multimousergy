@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.93-alpha] - 2026-12-07
+### Added
+- Full tooltip coverage: all 27 UI controls now have contextual help (label ? icons + title attributes)
+- Tooltips added for: save config, role toggle, start/stop, edge direction, cursor scale, color pickers, D3D11/spatial/audio/webcam toggles, auto-connect, minimize-on-start
+
+
 ## [0.1.92-alpha] - 2026-12-07
 ### Changed
 - Consolidated FileTransferEngine::CalculateHash to delegate to AuthModule::ComputeFileSHA256 (single hashing path, consistent chunk sizes)
