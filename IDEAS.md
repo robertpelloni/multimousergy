@@ -5,7 +5,7 @@
 - **Wayland Integration**: Research Portal-based input capture for high-security Linux environments.
 - **File Transfer Engine**: Leverage the established chunking protocol to implement transparent drag-and-drop file transfers between machines. — **DELIVERED**: `FileTransferEngine` implements chunked multi-part transfer with SHA-256 integrity validation (`AuthModule::ComputeFileSHA256`), batch queueing, peer targeting, and custom destination dirs. Unit-tested (6 test functions).
 - **File Drag-and-Drop**: Transparently move files between PCs via the network cursor.
-- **Custom Cursor Themes**: Allow users to skin the secondary cursors.
+- **Custom Cursor Themes**: Allow users to skin the secondary cursors. — **DELIVERED (2026-12-08, v0.1.101-alpha)**: `CursorTheme` value object — validated color/scale/bitmap-path knobs, scale clamping with non-finite fallback, `EffectiveSize` for scaled rendering, `LoadCursorTheme` bitmap loader in `OverlayEngine` (already wired via `AppSettings::cursorThemePath`). Unit-tested (12 assertions).
 - **Multi-Monitor Awareness**: Intelligent handling of multi-monitor setups on either side of the network.
 - **Port to Rust**: Rewriting core logic in Rust for memory safety and modern concurrency.
 - **Dynamic Resolution Scaling**: Automatic scaling of normalized coordinates based on monitor DPI and peer resolution changes.

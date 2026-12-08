@@ -1,5 +1,15 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.101-alpha] - 2026-12-08
+
+### Added
+
+- **Custom Cursor Skinning** (`CursorTheme` value object): gathers remote-cursor skinning knobs (color, scale, optional bitmap path) into one validated, unit-testable type — transport-agnostic, no OS/network hooks. Validation: scale clamps to [0.1, 8.0] with NaN/±inf → neutral 1.0; whitespace-only bitmap path normalizes to no-custom-theme (overlay falls back to vector arrow); `EffectiveSize` rounds scaled dimensions. `test_cursor_theme`: 12 assertions covering defaults, color, scale clamping, non-finite fallback, effective size, bitmap-path normalization.
+
+### Fixed
+
+- **SyncModule dead code**: `ScalePeerCoordinates` computed `dpiRatio`/`peerNativeWidth`/`peerNativeHeight` then discarded all three via `(void)` casts (the DPI-aware scaling its name promised was never applied); `UpdatePeerPositions` computed `scaleX`/`scaleY` then never used them. Removed both dead computations and documented the invariant: normalized 0..65535 coordinates encode relative screen position and are already DPI/resolution-independent (Windows reports logical/DPI-virtualized pixels), so fractional mapping into target bounds is the correct absolute-position projection. Velocity is handled separately via `peer.vx`/`vy`. Existing Dynamic Resolution + Multi-Monitor tests still pass.
+
 ## [0.1.100-alpha] - 2026-12-08
 
 ### Added
