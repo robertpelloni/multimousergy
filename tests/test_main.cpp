@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include "NetMuxFramework.hpp"
 
 #ifdef None
@@ -95,6 +96,43 @@ void test_video_codec_pipeline() {
     assert(!encoder.IsInitialized());
     assert(!decoder.IsInitialized());
     std::cout << "H.264 VideoCodec pipeline passed successfully!" << std::endl;
+}
+
+// Tests the pure AIMD rate-control function VideoEncoder::RecommendBitrate.
+// This is the decision core of the bandwidth-adaptive codec (v0.1.97-alpha);
+// it is free of encoder state so it runs without an MFT present.
+void test_adaptive_bitrate_recommendation() {
+    std::cout << "Testing adaptive bitrate recommendation (AIMD)..." << std::endl;
+
+    // Clean conditions (low RTT, no loss) -> additive increase, ~5% probe up.
+    uint32_t up = VideoEncoder::RecommendBitrate(2000000, 30.0, 0.0);
+    assert(up > 2000000);                 // must grow
+    assert(up <= 2000000 * 1.05 + 1);     // bounded by 5% band (plus epsilon)
+
+    // Severe loss -> multiplicative decrease (at least the 0.5x floor).
+    uint32_t downLoss = VideoEncoder::RecommendBitrate(2000000, 30.0, 0.5);
+    assert(downLoss < 2000000);           // must shrink
+    assert(downLoss >= 2000000 * 0.49);   // but not below the 0.5x severity floor
+
+    // High RTT (congestion signal) -> decrease even with zero loss.
+    uint32_t downRtt = VideoEncoder::RecommendBitrate(2000000, 500.0, 0.0);
+    assert(downRtt < 2000000);
+
+    // Monotonic severity: heavier loss must cut at least as much as lighter loss.
+    uint32_t mildLoss = VideoEncoder::RecommendBitrate(2000000, 30.0, 0.05);
+    assert(mildLoss >= downLoss);
+
+    // Clamping: never recommends below floor or above ceiling regardless of input.
+    assert(VideoEncoder::RecommendBitrate(1, 30.0, 0.0) >= VideoEncoder::kMinBitrate);
+    assert(VideoEncoder::RecommendBitrate(100000000, 30.0, 0.0) <= VideoEncoder::kMaxBitrate);
+
+    // Garbage-input hardening: NaN loss / negative RTT must not crash or produce
+    // an out-of-range recommendation (treated as clean-ish, clamped at the end).
+    double nanLoss = std::numeric_limits<double>::quiet_NaN();
+    uint32_t robust = VideoEncoder::RecommendBitrate(2000000, -10.0, nanLoss);
+    assert(robust >= VideoEncoder::kMinBitrate && robust <= VideoEncoder::kMaxBitrate);
+
+    std::cout << "test_adaptive_bitrate_recommendation passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1120,6 +1158,7 @@ int main() {
     test_file_transfer_engine();
     test_webcam_capture();
     test_video_codec_pipeline();
+    test_adaptive_bitrate_recommendation();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();

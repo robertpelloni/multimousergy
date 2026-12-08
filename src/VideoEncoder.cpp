@@ -147,6 +147,35 @@ bool VideoEncoder::EncodeFrame(void* texturePtr, std::vector<uint8_t>& outBitstr
 
     return !outBitstream.empty();
 }
+
+// Applies a new target bitrate to the live H.264 MFT without restarting it.
+// Restarting would flush the rate-control state and cause a visible quality
+// spike / dropped frames; ICodecAPI lets us retune mid-stream instead.
+bool VideoEncoder::SetBitrate(uint32_t bitrate) {
+    if (!m_initialized || !m_encoder) return false;
+
+    // Clamp to sane bounds so a bad measurement can't wedge the encoder.
+    if (bitrate < kMinBitrate) bitrate = kMinBitrate;
+    if (bitrate > kMaxBitrate) bitrate = kMaxBitrate;
+
+    ICodecAPI* pCodecApi = nullptr;
+    HRESULT hr = m_encoder->QueryInterface(IID_PPV_ARGS(&pCodecApi));
+    if (FAILED(hr) || !pCodecApi) return false;
+
+    VARIANT varBitrate = {0};
+    varBitrate.vt = VT_UI4;
+    varBitrate.ulVal = bitrate;
+    hr = pCodecApi->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &varBitrate);
+    pCodecApi->Release();
+    if (FAILED(hr)) return false;
+
+    // Keep the media-type metadata consistent so anything reading
+    // MF_MT_AVG_BITRATE downstream agrees with the live encoder setting.
+    if (m_outputType) m_outputType->SetUINT32(MF_MT_AVG_BITRATE, bitrate);
+    m_config.bitrate = bitrate;
+    return true;
+}
+
 #else
 // Cross-platform mock implementation for CI and non-Windows targets
 bool VideoEncoder::Initialize(void* devicePtr, const VideoEncoderConfig& config) {
@@ -170,4 +199,67 @@ bool VideoEncoder::EncodeFrame(void* texturePtr, std::vector<uint8_t>& outBitstr
     outBitstream.assign(mockH264Frame, mockH264Frame + sizeof(mockH264Frame));
     return true;
 }
+
+// Cross-platform SetBitrate stub: records the rate so adaptive logic can be
+// exercised in CI without a real MFT. No encoder to retune on this path.
+bool VideoEncoder::SetBitrate(uint32_t bitrate) {
+    if (!m_initialized) return false;
+    if (bitrate < kMinBitrate) bitrate = kMinBitrate;
+    if (bitrate > kMaxBitrate) bitrate = kMaxBitrate;
+    m_config.bitrate = bitrate;
+    return true;
+}
 #endif
+
+// Adaptive bitrate recommendation (AIMD congestion-control shape).
+// Platform-independent and free of encoder state so it is unit-testable.
+//
+// Why AIMD: multiplicative decrease reacts fast when the network signals
+// congestion (loss or ballooning RTT), which is where overshoot hurts most;
+// additive increase probes upward slowly when conditions are clean, avoiding
+// the sawtooth oscillation you get from naive linear ramping. This mirrors the
+// approach used by WebRTC's congestion controller and is robust to noisy
+// measurements.
+//
+// Inputs:
+//   currentBitrate - the present target rate in bits/sec
+//   rttMs          - recent round-trip time in milliseconds
+//   lossFraction   - recent packet loss as a fraction in [0,1]
+// Returns the recommended next bitrate, clamped to [kMinBitrate, kMaxBitrate].
+uint32_t VideoEncoder::RecommendBitrate(uint32_t currentBitrate, double rttMs, double lossFraction) {
+    // Sanitize inputs so a NaN/negative measurement can't propagate.
+    if (currentBitrate < kMinBitrate) currentBitrate = kMinBitrate;
+    if (currentBitrate > kMaxBitrate) currentBitrate = kMaxBitrate;
+    if (!(lossFraction > 0.0)) lossFraction = 0.0;          // also catches NaN
+    if (lossFraction > 1.0) lossFraction = 1.0;
+    if (!(rttMs > 0.0)) rttMs = 0.0;                        // also catches NaN
+
+    // Congestion signals: any meaningful loss, or RTT above a 150ms budget
+    // (the classic interactive-latency threshold), triggers backoff.
+    const bool congested = (lossFraction > 0.02) || (rttMs > 150.0);
+
+    double next = static_cast<double>(currentBitrate);
+    if (congested) {
+        // Multiplicative decrease, scaled by severity: heavier loss / latency
+        // cuts harder (down to a 0.5x floor in one step).
+        double severity = lossFraction;                      // 0..1
+        if (rttMs > 150.0) {
+            // Normalize RTT overshoot into the same 0..1 severity band.
+            double rttSeverity = (rttMs - 150.0) / 350.0;    // 500ms+ -> full severity
+            if (rttSeverity > severity) severity = rttSeverity;
+        }
+        if (severity > 1.0) severity = 1.0;
+        double factor = 1.0 - 0.5 * severity;                // 1.0 .. 0.5
+        next *= factor;
+    } else {
+        // Additive increase: probe up by 5% of the current rate each step,
+        // with a small absolute floor so low rates still climb at a visible pace.
+        double increment = next * 0.05;
+        if (increment < 50000.0) increment = 50000.0;        // +50kbps floor
+        next += increment;
+    }
+
+    if (next < kMinBitrate) next = kMinBitrate;
+    if (next > kMaxBitrate) next = kMaxBitrate;
+    return static_cast<uint32_t>(next);
+}
