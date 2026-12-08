@@ -10,6 +10,7 @@
 #include "NetMuxFramework.hpp"
 #include "ConfigManager.hpp"
 #include "SystemTray.hpp"
+#include "WindowsService.hpp"
 
 #include <thread>
 #include <chrono>
@@ -48,11 +49,53 @@ int main(int argc, char* argv[]) {
                       << "  --sel-color <r,g,b>       Selection box RGB color tint (0-255)\n"
                       << "  --cursor-theme <path>     Path to custom 32x32 BMP cursor texture\n"
                       << "  --cursor-scale <f>        Cursor size scaling multiplier (e.g. 1.25)\n"
-                      << "  --help, -h                Show this help\n"
+                      << "  --help, -h                Show this help\n\n"
+                      << "Windows Service Mode (SCM integration, run as admin):\n"
+                      << "  install|uninstall|start|stop|status   Manage the NetMux background service\n"
+                      << "  run                      Host as a service when launched by the SCM\n"
+                      << "  console                  Run interactively in this window (default)\n"
                       << std::endl;
             return 0;
         }
     }
+
+#ifdef _WIN32
+    // Windows Service Mode: the management verbs act purely on the Service Control Manager
+    // and intentionally run before any framework/socket/device init so installing or querying
+    // the service has no side effects. (Run/console fall through to the framework path below.)
+    switch (ParseServiceArgs(argc, argv)) {
+        case ServiceAction::Install: {
+            bool ok = WindowsService::Install();
+            std::cout << "[Service] install '" << NetMuxService::kServiceName << "': "
+                      << (ok ? "ok" : "failed") << (ok ? "" : " (run as admin?)") << std::endl;
+            return ok ? 0 : 1;
+        }
+        case ServiceAction::Uninstall: {
+            bool ok = WindowsService::Uninstall();
+            std::cout << "[Service] uninstall: " << (ok ? "ok" : "failed") << std::endl;
+            return ok ? 0 : 1;
+        }
+        case ServiceAction::Start: {
+            bool ok = WindowsService::Start();
+            std::cout << "[Service] start: " << (ok ? "ok" : "failed") << std::endl;
+            return ok ? 0 : 1;
+        }
+        case ServiceAction::Stop: {
+            bool ok = WindowsService::Stop();
+            std::cout << "[Service] stop: " << (ok ? "ok" : "failed") << std::endl;
+            return ok ? 0 : 1;
+        }
+        case ServiceAction::Status:
+            std::cout << "[Service] status: " << WindowsService::Status() << std::endl;
+            return 0;
+        case ServiceAction::Help:
+            std::cout << "Windows Service Mode: install | uninstall | start | stop | status | run | console\n"
+                      << "  (run hosts as a service when the SCM starts this exe; otherwise console mode)\n";
+            return 0;
+        default:
+            break;  // None/Run/Console -> normal framework startup below.
+    }
+#endif
 
     std::cout << "MultiMousergy starting..." << std::endl;
 
@@ -117,6 +160,22 @@ int main(int argc, char* argv[]) {
 #endif
 
     framework.SetCursorColor(settings.peerColorR, settings.peerColorG, settings.peerColorB);
+
+#ifdef _WIN32
+    // Service mode (`run`): host the framework loop as a Windows service. When the SCM starts
+    // this executable, RunAsService registers ServiceMain and blocks until STOP, running the
+    // framework headless (a service lives in Session 0 with no interactive tray). If the process
+    // was launched interactively instead (not SCM-started), RunAsService returns false and we
+    // fall through to the normal console + tray path below.
+    if (ParseServiceArgs(argc, argv) == ServiceAction::Run) {
+        std::cout << "[Service] hosting framework as a Windows service..." << std::endl;
+        if (WindowsService::RunAsService([&]() { framework.Run(); })) {
+            framework.Shutdown();
+            return 0;
+        }
+        std::cout << "[Service] not started by the SCM; continuing in console mode." << std::endl;
+    }
+#endif
 
 #ifdef _WIN32
     // Initialize system tray icon

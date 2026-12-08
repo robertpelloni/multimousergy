@@ -32,6 +32,7 @@
 #include "UpdatePlanner.hpp"
 #include "UpdateInstaller.hpp"
 #include "WhiteboardSync.hpp"
+#include "WindowsService.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
 #include "FileTransferEngine.hpp"
@@ -1002,6 +1003,44 @@ void test_update_installer() {
         std::exit(1);
     }
     std::cout << "test_update_installer passed!" << std::endl;
+}
+
+void test_windows_service_args() {
+    // Windows Service Mode: the argv->ServiceAction mapping and the service identity are the
+    // pure, unit-testable core of the SCM integration (the OpenSCManager/CreateService calls
+    // themselves need admin + a real service database and are not unit-tested). This locks the
+    // command surface so a typo'd verb can't silently fall through to the wrong service action.
+    std::cout << "Testing WindowsService arg mapping + identity..." << std::endl;
+    int okCount = 0;
+    const int total = 13;
+    auto act = [](std::initializer_list<const char*> args) {
+        std::vector<const char*> v(args);
+        return ParseServiceArgs((int)v.size(), v.data());
+    };
+    // Verb mapping: bare, --service-<verb>, and --<verb> forms all resolve.
+    if (act({"netmux", "install"}) == ServiceAction::Install) ++okCount;
+    if (act({"netmux", "--service-install"}) == ServiceAction::Install) ++okCount;
+    if (act({"netmux", "uninstall"}) == ServiceAction::Uninstall) ++okCount;
+    if (act({"netmux", "remove"}) == ServiceAction::Uninstall) ++okCount;   // alias
+    if (act({"netmux", "start"}) == ServiceAction::Start) ++okCount;
+    if (act({"netmux", "stop"}) == ServiceAction::Stop) ++okCount;
+    if (act({"netmux", "status"}) == ServiceAction::Status) ++okCount;
+    if (act({"netmux", "run"}) == ServiceAction::Run) ++okCount;
+    if (act({"netmux", "console"}) == ServiceAction::Console) ++okCount;
+    if (act({"netmux", "help"}) == ServiceAction::Help) ++okCount;
+    // Unknown / empty -> None (caller picks the default); first recognized verb wins.
+    if (act({"netmux", "bogus"}) == ServiceAction::None) ++okCount;
+    if (act({"netmux"}) == ServiceAction::None) ++okCount;
+
+    // Service identity strings are non-empty and stable (used for install + status).
+    if (std::string(NetMuxService::kServiceName) == "NetMux") ++okCount;
+
+    std::cout << "WindowsService: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: WindowsService check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_windows_service_args passed!" << std::endl;
 }
 
 void test_whiteboard_sync() {
@@ -2186,6 +2225,7 @@ int main() {
     test_autoupdate_pipeline();
     test_update_installer();
     test_whiteboard_sync();
+    test_windows_service_args();
     test_drag_drop_transfer();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();

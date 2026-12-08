@@ -37,6 +37,7 @@ set(LIB_SOURCES
     src/CursorTheme.cpp
     src/Whiteboard.cpp
     src/WhiteboardSync.cpp
+    src/WindowsService.cpp
     src/DeltaPatcher.cpp
     src/UpdateManifest.cpp
     src/UpdatePlanner.cpp
@@ -72,7 +73,7 @@ target_include_directories(NetMux PRIVATE include)
 # Windows specific libraries
 if(WIN32)
     add_definitions(-DNOMINMAX)
-    target_link_libraries(NetMuxLib user32 gdi32 d3d11 dxgi ws2_32 d3dcompiler bcrypt mfplat mfreadwrite mfuuid mf wmcodecdspuuid shell32)
+    target_link_libraries(NetMuxLib user32 gdi32 d3d11 dxgi ws2_32 d3dcompiler bcrypt mfplat mfreadwrite mfuuid mf wmcodecdspuuid shell32 advapi32)
 
     if(ENABLE_INTERCEPTION)
         # Vendored Interception SDK lives in third_party/interception (x64 lib).
