@@ -1,3 +1,9 @@
+## [0.1.113-alpha] - 2026-12-08
+
+### Added
+
+- **UpdateManifest wire format** (`Serialize`/`Deserialize`): closes the auto-update feed loop over the wire. The manifest previously had only programmatic setters + version parsing (no JSON parser exists in this codebase), so a feed could not be hosted + downloaded + read. `Serialize()` emits a compact length-prefixed blob (version, rollbackVersion, per-file targetPath/sha256Hex/deltaFrom); `Deserialize()` is strictly bounds-checked (length caps, blank-path rejection, trailing-garbage rejection) so a hostile feed can't over-read or over-allocate. Full loop now works over HTTP: `UpdateFeedBuilder` → serialize manifest → host → client `Deserialize` → `UpdatePlanner::BuildPlan` → `UpdateInstaller` (verify-before-commit). `test_update_manifest_wire`: 17 assertions locking byte-exact round-trip + defensive decode.
+
 ## [0.1.112-alpha] - 2026-12-08
 
 ### Added
