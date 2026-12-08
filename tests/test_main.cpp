@@ -18,6 +18,7 @@
 #include "VideoDecoder.hpp"
 #include "ClipboardHistory.hpp"
 #include "SessionRecorder.hpp"
+#include "CommandPalette.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -267,6 +268,74 @@ void test_session_recorder() {
     assert(cr[0].senderId == 2);         // 'a' (oldest) evicted
 
     std::cout << "test_session_recorder passed!" << std::endl;
+}
+
+// Tests CommandPalette (fuzzy command registry + dispatch), v0.1.100-alpha.
+// Covers registration validation, fuzzy subsequence search + scoring order,
+// deterministic tie-breaks, dispatch, and removal.
+void test_command_palette() {
+    std::cout << "Testing CommandPalette registry + fuzzy search..." << std::endl;
+
+    CommandPalette cp;
+    assert(cp.Empty());
+
+    int openRuns = 0, copyRuns = 0, quitRuns = 0;
+    // Registration: valid entries accepted.
+    assert(cp.Register("open", "Open Panel", "View", [&]{ ++openRuns; }));
+    assert(cp.Register("copy", "Copy Overlay Path", "Edit", [&]{ ++copyRuns; }));
+    assert(cp.Register("quit", "Quit Application", "App", [&]{ ++quitRuns; }));
+    assert(cp.Size() == 3);
+
+    // Reject empty id / empty handler / duplicate id.
+    assert(!cp.Register("", "No Id", "X", [&]{}));
+    assert(!cp.Register("nohandler", "No Handler", "X", nullptr));
+    assert(!cp.Register("open", "Dup", "X", [&]{}));   // duplicate id rejected
+    assert(cp.Size() == 3);                               // unchanged
+
+    // Empty query returns all (stable, score 0).
+    auto all = cp.Search("");
+    assert(all.size() == 3);
+    assert(all[0].score == 0 && all[1].score == 0 && all[2].score == 0);
+
+    // Fuzzy abbreviation: "op" matches "Open Panel" and ranks it above
+    // "Copy Overlay Path" (consecutive + word-boundary bonus).
+    auto op = cp.Search("op");
+    assert(!op.empty());
+    assert(op[0].id == "open");
+    assert(op[0].score > op[op.size() - 1].score || op.size() == 1);
+
+    // Exact-ish query returns the matching command first.
+    auto quit = cp.Search("quit");
+    assert(!quit.empty() && quit[0].id == "quit");
+
+    // No-match query returns empty.
+    assert(cp.Search("zzxw").empty());
+
+    // Deterministic ranking: repeated identical searches return identical order.
+    auto s1 = cp.Search("o");
+    auto s2 = cp.Search("o");
+    assert(s1.size() == s2.size());
+    for (size_t i = 0; i < s1.size(); ++i) assert(s1[i].id == s2[i].id);
+
+    // Dispatch runs the handler and reports success.
+    assert(cp.Dispatch("open"));
+    assert(cp.Dispatch("copy"));
+    assert(openRuns == 1 && copyRuns == 1 && quitRuns == 0);
+    assert(!cp.Dispatch("nonexistent"));   // unknown id -> false, no crash
+
+    // Has / Unregister.
+    assert(cp.Has("quit"));
+    assert(cp.Unregister("quit"));
+    assert(!cp.Has("quit"));
+    assert(!cp.Unregister("quit"));        // second remove fails
+    assert(cp.Size() == 2);
+
+    // Clear empties the registry.
+    cp.Clear();
+    assert(cp.Empty());
+    assert(!cp.Dispatch("open"));          // gone after clear
+
+    std::cout << "test_command_palette passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1295,6 +1364,7 @@ int main() {
     test_adaptive_bitrate_recommendation();
     test_clipboard_history();
     test_session_recorder();
+    test_command_palette();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
