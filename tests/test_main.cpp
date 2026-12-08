@@ -28,6 +28,7 @@
 #include "CursorTheme.hpp"
 #include "Whiteboard.hpp"
 #include "DeltaPatcher.hpp"
+#include "UpdateManifest.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -563,6 +564,74 @@ void test_delta_patcher() {
         std::exit(1);
     }
     std::cout << "test_delta_patcher passed!" << std::endl;
+}
+
+void test_update_manifest() {
+    std::cout << "Testing UpdateManifest versioning + validation..." << std::endl;
+    int okCount = 0;
+    const int total = 19;
+
+    // Version parsing: well-formed.
+    int ma, mi, pa; std::string pre;
+    if (UpdateManifest::ParseVersion("0.1.103-alpha", ma, mi, pa, pre) &&
+        ma == 0 && mi == 1 && pa == 103 && pre == "alpha") ++okCount;
+    if (UpdateManifest::ParseVersion("2.0.0", ma, mi, pa, pre) &&
+        ma == 2 && mi == 0 && pa == 0 && pre.empty()) ++okCount;
+
+    // Version parsing: malformed rejected.
+    if (!UpdateManifest::ParseVersion("1.2", ma, mi, pa, pre)) ++okCount;        // too few parts
+    if (!UpdateManifest::ParseVersion("1.2.3.4", ma, mi, pa, pre)) ++okCount;     // too many parts
+    if (!UpdateManifest::ParseVersion("1.a.3", ma, mi, pa, pre)) ++okCount;       // non-numeric
+    if (!UpdateManifest::ParseVersion("1.2.3-", ma, mi, pa, pre)) ++okCount;      // dangling dash
+
+    // Version ordering: numeric parts compare numerically (0.1.9 < 0.1.10).
+    if (UpdateManifest::CompareVersions("0.1.9", "0.1.10") < 0) ++okCount;
+    if (UpdateManifest::CompareVersions("0.2.0", "0.1.99") > 0) ++okCount;
+    if (UpdateManifest::CompareVersions("1.0.0", "1.0.0") == 0) ++okCount;
+    // Prerelease is LOWER than its plain release (SemVer).
+    if (UpdateManifest::CompareVersions("1.0.0-alpha", "1.0.0") < 0) ++okCount;
+
+    // Manifest validation.
+    UpdateManifest m;
+    if (!m.IsValid()) ++okCount;                       // empty -> invalid
+    m.SetVersion("1.2.3");
+    if (!m.IsValid()) ++okCount;                       // valid version but no files -> invalid
+    UpdateManifest::FileEntry f;
+    f.targetPath = "bin/NetMux.exe";
+    f.sha256Hex = std::string(64, 'a');                // valid 64-hex hash
+    if (m.AddFile(f) && m.IsValid()) ++okCount;
+
+    // Malformed hash makes it invalid.
+    UpdateManifest m2;
+    m2.SetVersion("1.2.3");
+    UpdateManifest::FileEntry bad = f;
+    bad.sha256Hex = "xyz";                             // not 64 hex
+    m2.AddFile(bad);
+    if (!m2.IsValid()) ++okCount;
+
+    // Blank hash (unverified) is allowed.
+    UpdateManifest m3;
+    m3.SetVersion("1.2.3");
+    UpdateManifest::FileEntry blank = f;
+    blank.sha256Hex = "";
+    if (m3.AddFile(blank) && m3.IsValid()) ++okCount;
+
+    // Empty targetPath rejected by AddFile.
+    UpdateManifest::FileEntry noPath;
+    noPath.targetPath = "";
+    if (!m3.AddFile(noPath)) ++okCount;
+
+    // IsUpgradeOver: strictly newer only.
+    if (m.IsUpgradeOver("1.2.2")) ++okCount;           // 1.2.3 > 1.2.2 -> upgrade
+    if (!m.IsUpgradeOver("1.2.3")) ++okCount;          // equal -> not an upgrade
+    if (!m.IsUpgradeOver("9.9.9")) ++okCount;          // older -> not an upgrade
+
+    std::cout << "UpdateManifest: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: UpdateManifest check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_manifest passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1600,6 +1669,7 @@ int main() {
     test_cursor_theme();
     test_whiteboard();
     test_delta_patcher();
+    test_update_manifest();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();

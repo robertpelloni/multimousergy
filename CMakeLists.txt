@@ -37,6 +37,7 @@ set(LIB_SOURCES
     src/CursorTheme.cpp
     src/Whiteboard.cpp
     src/DeltaPatcher.cpp
+    src/UpdateManifest.cpp
     src/SessionRecorder.cpp
     src/CommandPalette.cpp
     src/D3D11Overlay.cpp
