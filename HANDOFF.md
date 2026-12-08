@@ -24,6 +24,14 @@
 ### Key Finding
 - Muse.ai relayed Robert's standing rule (Dec 6): NO multi-model consensus runs. Direction comes from Robert alone.
 
+
+### v0.1.93-alpha Additions (this session)
+- Full UI tooltip coverage: all 27 controls have contextual help (label ? icons + title attributes)
+- build.bat fixed to use Ninja+MSVC incremental build (was MSBuild which fails non-interactively)
+- IDEAS.md expanded with aggressive architecture/feature/ops ideas
+- Verified: server mode, client mode, GDI fallback, help — all pass clean
+- System tray initializes cleanly in all modes
+
 ### Build: MSVC 19.51 + Ninja, 39/39 targets, all tests pass
 ### Binary: Server mode verified with D3D11 + DXGI + H.264 MFT + WebRTC + System Tray
 
