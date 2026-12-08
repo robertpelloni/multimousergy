@@ -3,6 +3,7 @@
 ## Session Summary (2026-12-08, v0.1.96-alpha -> v0.1.99-alpha)
 
 ### v0.1.99-alpha: Session Recording & Replay
+
 - **`SessionRecorder`** (`include/SessionRecorder.hpp`, `src/SessionRecorder.cpp`): record/replay cursor + interaction event streams at the Packet level (transport-agnostic, unit-testable without network/OS hooks).
   - Relative timestamps (t=0 at `Start`) preserve inter-event timing; `Replay()` is deterministic (caller controls timing — no sleeping in the class).
   - Bounded-memory option (oldest-evicted cap, default uncapped).
@@ -10,18 +11,22 @@
   - `test_session_recorder`: 15 assertions (lifecycle, eviction, replay order/fields, save/load round-trip, corruption + truncation rejection).
 
 ### v0.1.98-alpha: Shared Clipboard History
+
 - **`ClipboardHistory`** (`include/ClipboardHistory.hpp`, `src/ClipboardHistory.cpp`): bounded ring buffer (capacity-clamped, oldest evicted), case-insensitive substring search, monotonic entry ids, dedup bump-to-recent (re-copying moves entry to top, no duplicate), `GetById`/`Remove`/`Clear`, mutex-guarded (OS-hook + UI/network threads). Transport-agnostic with a `ClearPeerEntries` seam for future per-peer tagging.
   - `test_clipboard_history`: 15 assertions (ordering, dedup, capacity eviction, case-insensitive search, id stability, remove/clear, empty-input guard).
 
 ### v0.1.97-alpha: Bandwidth-Adaptive Bitrate (AIMD)
+
 - **`VideoEncoder::SetBitrate()`**: runtime H.264 MFT rate retune via `CODECAPI_AVEncCommonMeanBitRate` (no encoder restart / dropped frames); mirrors `MF_MT_AVG_BITRATE`; clamps to [0.25 Mbps, 20 Mbps].
 - **`VideoEncoder::RecommendBitrate()`**: pure AIMD congestion control (multiplicative decrease on loss > 2% or RTT > 150 ms, severity-scaled; additive increase on clean conditions). NaN/negative-input hardened. Cross-platform CI stub.
   - `test_adaptive_bitrate_recommendation`: 6 assertions (grow/shrink bounds, monotonic severity, clamping, garbage-input hardening).
 
 ### v0.1.96-alpha: Prometheus /metrics telemetry export
+
 - See prior handoff entry below.
 
 ### Key lessons this session (non-obvious)
+
 - **Linter phantom pattern (recurring)**: `clangd` repeatedly reports `"X.hpp: No such file or directory"` (NetMuxFramework.hpp, Timer.hpp, AuthModule.hpp, SessionRecorder.hpp) as late-runner diagnostics on stale revisions lacking the include path. **Conclusively disproven every time**: MSVC compiles those exact `.cpp`/`test` files clean (BUILD_OK) and all tests pass — a compiler cannot build a file whose header is genuinely missing. Marked false-positive via `lens_diagnostic_mark` (needs `pi_lens_activate_tools ["lens_diagnostic_mark"]` first — it's situational and not loaded by default). The push-only LSP keeps re-anchoring them; do NOT edit correct code chasing these. Ground truth = MSVC build + tests.
 - **Real lints worth fixing** (vs phantom): genuinely unused includes (e.g. `<algorithm>` in main.cpp with no std::sort/find/min/max), markdownlint MD032 (missing blank line before a list). These were fixed. MD024 (repeated `### Added` headings in CHANGELOG) and MD041 (CHANGELOG starts with `##` not `#`) are the file's correct established convention — leave them.
 - **`AIMD` is correct** (Additive Increase Multiplicative Decrease, the networking congestion-control term). The typos checker flags it; that's a false positive — do NOT "fix" to "AIMED".
