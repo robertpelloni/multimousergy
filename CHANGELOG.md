@@ -1,5 +1,13 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.99-alpha] - 2026-12-08
+### Added
+- **Session Recording & Replay** (`SessionRecorder` class): record/replay cursor + interaction event streams at the Packet level (transport-agnostic, unit-testable). Relative timestamps (t=0 at `Start`) preserve inter-event timing; `Replay()` is deterministic (caller controls timing). Bounded-memory option (oldest-evicted cap). Binary `Save()`/`Load()` with magic+version header; corrupt/wrong-version/truncated payloads rejected (no partial misreads). `test_session_recorder`: 15 assertions covering lifecycle, eviction, replay order/fields, save/load round-trip, and corruption rejection.
+
+### Removed
+
+- Unused `<algorithm>` include in `src/main.cpp` (genuine lint fix; no `std::sort`/`find`/`min`/`max` usage).
+
 ## [0.1.98-alpha] - 2026-12-08
 ### Added
 - **Shared Clipboard History** (`ClipboardHistory` class): bounded ring buffer (capacity-clamped, oldest-evicted) with case-insensitive substring search, monotonic entry ids, dedup bump-to-recent, `GetById`/`Remove`/`Clear`, mutex-guarded for OS-hook + UI/network threads. Transport-agnostic (unit-testable without network) with a `ClearPeerEntries` seam for future per-peer tagging. `test_clipboard_history`: 15 assertions covering ordering, dedup, capacity eviction, case-insensitive search, id stability, remove/clear, and empty-input guard.
