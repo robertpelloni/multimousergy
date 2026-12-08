@@ -263,22 +263,12 @@ std::string FileTransferEngine::GetDestinationDirectory() const {
     return m_destDir;
 }
 
+// Delegates to AuthModule::ComputeFileSHA256 which uses the streaming API
+// with 8KB chunks. Previously this had its own 16KB read loop — consolidated
+// to avoid duplicate hashing paths and keep chunk sizes consistent.
 std::string FileTransferEngine::CalculateHash(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file.is_open()) return "";
-
-    auto ctx = AuthModule::CreateContext();
-    char buffer[16384];
-    while (file) {
-        file.read(buffer, sizeof(buffer));
-        std::streamsize bytes = file.gcount();
-        if (bytes > 0) {
-            AuthModule::UpdateHash(ctx, buffer, (size_t)bytes);
-        }
-    }
-
     unsigned char hash[32];
-    if (AuthModule::FinalizeHash(ctx, hash)) {
+    if (AuthModule::ComputeFileSHA256(path, hash)) {
         return AuthModule::HashToHex(hash);
     }
     return "";

@@ -28,6 +28,12 @@
  - [x] Implement UI Tooltips and interactive Minimap selection.
  - [x] Implement System Tray and Diagnostics Logger.
  - [x] Implement Delta Compression and Dynamic Driver Loading.
+ - [x] Implement ComputeFileSHA256 streaming file hash (v0.1.91-alpha).
+ - [x] Fix H.264 MFT linker errors (wmcodecdspuuid.lib).
+ - [ ] Complete H.264 encoder/decoder MFT implementation (currently skeleton).
+ - [ ] Wire ComputeFileSHA256 to FileTransferEngine drag-and-drop validation.
+ - [ ] Implement IMFMediaSource webcam capture enumerators.
+ - [ ] Integrate real libwebrtc (replace mock stubs).
 - [x] Refactor UI and Network stacks for robust connection handling.
 - [x] Implement Resolution-Aware Scaling and DPI metadata broadcasting.
 - [x] Establish architectural skeletons for Media Pipeline (MF/WebRTC).

@@ -1,5 +1,11 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.92-alpha] - 2026-12-07
+### Changed
+- Consolidated FileTransferEngine::CalculateHash to delegate to AuthModule::ComputeFileSHA256 (single hashing path, consistent chunk sizes)
+- Merged dependabot npm dependency updates (ui/package.json, ui/package-lock.json)
+
+
 ## [0.1.91-alpha] - 2026-08-12
 ### Added
 - ComputeFileSHA256 streaming file hash (cherry-picked from jules-implement-x11-frame-capture)
