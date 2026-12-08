@@ -30,6 +30,7 @@
 #include "DeltaPatcher.hpp"
 #include "UpdateManifest.hpp"
 #include "UpdatePlanner.hpp"
+#include "UpdateInstaller.hpp"
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
 #include "FileTransferEngine.hpp"
@@ -849,6 +850,157 @@ void test_autoupdate_pipeline() {
         std::exit(1);
     }
     std::cout << "test_autoupdate_pipeline passed!" << std::endl;
+}
+
+void test_update_installer() {
+    std::cout << "Testing UpdateInstaller apply/verify/rollback..." << std::endl;
+    int okCount = 0;
+    const int total = 12;
+
+    // Helper: SHA-256 hex of a string.
+    auto hashHex = [](const std::string& s) {
+        unsigned char d[32];
+        AuthModule::ComputeSHA256(s, d);
+        return AuthModule::HashToHex(d);
+    };
+
+    // A valid plan with one FullWrite step.
+    std::string newContent = "NEW-FILE-BYTES";
+    std::string newHash = hashHex(newContent);
+    UpdatePlanner::Plan plan;
+    plan.valid = true;
+    plan.version = "1.1.0";
+    plan.rollbackVersion = "1.0.0";
+    UpdatePlanner::InstallStep step;
+    step.mode = UpdatePlanner::InstallMode::FullWrite;
+    step.targetPath = "bin/app.bin";
+    step.expectedSha256Hex = newHash;
+    plan.steps.push_back(step);
+
+    // 1) FullWrite install writes + verifies.
+    UpdateInstaller::FileMap files;
+    UpdateInstaller::PayloadMap payload;
+    payload["bin/app.bin"].fullContent = newContent;
+    UpdateInstaller::Result r1 = UpdateInstaller::ApplyToMap(files, plan, payload);
+    if (r1.ok && files["bin/app.bin"] == newContent && r1.written.size() == 1) ++okCount;
+
+    // 2) Invalid plan -> rejected, nothing written.
+    UpdatePlanner::Plan badPlan;
+    badPlan.valid = false;
+    UpdateInstaller::FileMap f2;
+    UpdateInstaller::Result r2 = UpdateInstaller::ApplyToMap(f2, badPlan, payload);
+    if (!r2.ok && f2.empty()) ++okCount;
+
+    // 3) Hash mismatch -> rollback (prior content restored).
+    UpdatePlanner::Plan mismatch = plan;
+    mismatch.steps[0].expectedSha256Hex = hashHex("SOMETHING-ELSE");
+    UpdateInstaller::FileMap f3;
+    f3["bin/app.bin"] = "OLD";
+    UpdateInstaller::Result r3 = UpdateInstaller::ApplyToMap(f3, mismatch, payload);
+    if (!r3.ok && r3.rolledBack && f3["bin/app.bin"] == "OLD") ++okCount;
+
+    // 4) Hash mismatch on a NEW file -> rollback removes it (was not present before).
+    UpdateInstaller::FileMap f4;
+    UpdateInstaller::Result r4 = UpdateInstaller::ApplyToMap(f4, mismatch, payload);
+    if (!r4.ok && r4.rolledBack && f4.find("bin/app.bin") == f4.end()) ++okCount;
+
+    // 5) Missing payload -> rollback, nothing written.
+    UpdateInstaller::FileMap f5;
+    UpdateInstaller::PayloadMap emptyPayload;
+    UpdateInstaller::Result r5 = UpdateInstaller::ApplyToMap(f5, plan, emptyPayload);
+    if (!r5.ok && f5.empty()) ++okCount;
+
+    // 6) DeltaApply: reconstruct content from base + patch, verify hash.
+    std::string base = "AAAAAAAAAAAAAAAAAAAAAAAA";
+    std::string target = base;
+    target[5] = 'Z';
+    DeltaPatcher::Patch patch = DeltaPatcher::Diff(base, target);
+    UpdatePlanner::Plan dplan;
+    dplan.valid = true;
+    UpdatePlanner::InstallStep dstep;
+    dstep.mode = UpdatePlanner::InstallMode::DeltaApply;
+    dstep.targetPath = "bin/delta.bin";
+    dstep.expectedSha256Hex = hashHex(target);
+    dstep.deltaFrom = "1.0.0";
+    dplan.steps.push_back(dstep);
+    UpdateInstaller::FileMap f6;
+    UpdateInstaller::PayloadMap dpayload;
+    dpayload["bin/delta.bin"].isDelta = true;
+    dpayload["bin/delta.bin"].baseContent = base;
+    dpayload["bin/delta.bin"].patch = patch;
+    UpdateInstaller::Result r6 = UpdateInstaller::ApplyToMap(f6, dplan, dpayload);
+    if (r6.ok && f6["bin/delta.bin"] == target) ++okCount;
+
+    // 7) DeltaApply whose patch COPYs out of bounds -> resolve fails -> rollback.
+    //    (Note: a base smaller than the block size yields a pure-INSERT patch that
+    //    legitimately ignores the base; to make the base actually matter we need COPY
+    //    ops. An explicit out-of-bounds COPY deterministically forces resolve failure.)
+    DeltaPatcher::Patch oobPatch;
+    DeltaPatcher::Op cop;
+    cop.kind = DeltaPatcher::Op::Kind::Copy;
+    cop.oldOffset = 1000;   // way past the base we supply -> bounds-check fails
+    cop.length = 8;
+    oobPatch.push_back(cop);
+    UpdateInstaller::PayloadMap oobPayload;
+    oobPayload["bin/delta.bin"].isDelta = true;
+    oobPayload["bin/delta.bin"].baseContent = "SHORT";
+    oobPayload["bin/delta.bin"].patch = oobPatch;
+    UpdateInstaller::FileMap f7;
+    UpdateInstaller::Result r7 = UpdateInstaller::ApplyToMap(f7, dplan, oobPayload);
+    if (!r7.ok && r7.rolledBack && f7.empty()) ++okCount;
+
+    // 8) Batch atomicity: two steps, second fails hash -> first is rolled back too.
+    UpdatePlanner::Plan batch;
+    batch.valid = true;
+    UpdatePlanner::InstallStep b1;
+    b1.mode = UpdatePlanner::InstallMode::FullWrite;
+    b1.targetPath = "a.bin";
+    b1.expectedSha256Hex = hashHex("AAA");
+    UpdatePlanner::InstallStep b2;
+    b2.mode = UpdatePlanner::InstallMode::FullWrite;
+    b2.targetPath = "b.bin";
+    b2.expectedSha256Hex = hashHex("WRONG");   // will fail
+    batch.steps.push_back(b1);
+    batch.steps.push_back(b2);
+    UpdateInstaller::FileMap f8;
+    UpdateInstaller::PayloadMap bpay;
+    bpay["a.bin"].fullContent = "AAA";
+    bpay["b.bin"].fullContent = "BBB";
+    UpdateInstaller::Result r8 = UpdateInstaller::ApplyToMap(f8, batch, bpay);
+    if (!r8.ok && r8.rolledBack && f8.find("a.bin") == f8.end() && f8.find("b.bin") == f8.end()) ++okCount;
+
+    // 9) Empty (no-op) plan -> trivial success, nothing written.
+    UpdatePlanner::Plan noop;
+    noop.valid = true;
+    UpdateInstaller::FileMap f9;
+    UpdateInstaller::Result r9 = UpdateInstaller::ApplyToMap(f9, noop, payload);
+    if (r9.ok && r9.written.empty() && f9.empty()) ++okCount;
+
+    // 10) Blank expectedSha256Hex (unverified) -> write succeeds without hash check.
+    UpdatePlanner::Plan unver = plan;
+    unver.steps[0].expectedSha256Hex = "";
+    UpdateInstaller::FileMap f10;
+    UpdateInstaller::Result r10 = UpdateInstaller::ApplyToMap(f10, unver, payload);
+    if (r10.ok && f10["bin/app.bin"] == newContent) ++okCount;
+
+    // 11) Overwrite existing file -> rollback restores the original.
+    UpdateInstaller::FileMap f11;
+    f11["bin/app.bin"] = "ORIGINAL";
+    UpdateInstaller::Result r11 = UpdateInstaller::ApplyToMap(f11, mismatch, payload);
+    if (!r11.ok && r11.rolledBack && f11["bin/app.bin"] == "ORIGINAL") ++okCount;
+
+    // 12) Successful overwrite updates the content.
+    UpdateInstaller::FileMap f12;
+    f12["bin/app.bin"] = "ORIGINAL";
+    UpdateInstaller::Result r12 = UpdateInstaller::ApplyToMap(f12, plan, payload);
+    if (r12.ok && f12["bin/app.bin"] == newContent) ++okCount;
+
+    std::cout << "UpdateInstaller: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: UpdateInstaller check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_installer passed!" << std::endl;
 }
 
 void test_drag_drop_transfer() {
@@ -1959,6 +2111,7 @@ int main() {
     test_update_planner();
     test_drag_drop_session();
     test_autoupdate_pipeline();
+    test_update_installer();
     test_drag_drop_transfer();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();

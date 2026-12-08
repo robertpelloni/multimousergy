@@ -39,6 +39,7 @@ set(LIB_SOURCES
     src/DeltaPatcher.cpp
     src/UpdateManifest.cpp
     src/UpdatePlanner.cpp
+    src/UpdateInstaller.cpp
     src/DragDropSession.cpp
     src/DragDropTransfer.cpp
     src/SessionRecorder.cpp
