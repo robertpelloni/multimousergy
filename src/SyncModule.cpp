@@ -418,23 +418,26 @@ bool SyncModule::ScalePeerCoordinates(unsigned long long id, int targetWidth, in
         return false;
     }
 
-    // Baseline denormalized coordinate in the peer's native resolution space
-    int peerNativeWidth = peer.screenWidth > 0 ? peer.screenWidth : targetWidth;
-    int peerNativeHeight = peer.screenHeight > 0 ? peer.screenHeight : targetHeight;
-    float peerDpi = peer.dpiScale > 0.0f ? peer.dpiScale : 1.0f;
-    float effectiveTargetDpi = targetDpi > 0.0f ? targetDpi : 1.0f;
+    // Baseline denormalized coordinate in the peer's native resolution space.
+    // NOTE on DPI/resolution: normalizedX/Y (0..65535) encode the cursor's
+    // *relative* position on its screen. Windows reports logical (DPI-virtualized)
+    // pixel positions, so the normalized fraction is already independent of the
+    // peer's resolution and DPI. Mapping that fraction directly into the target's
+    // bounds is therefore the correct absolute-position projection across any
+    // resolution or DPI mix — no further DPI correction is applied here (doing so
+    // would break the top-left->top-left / center->center invariants).
+    //
+    // An earlier draft computed a dpiRatio + native dimensions here but never
+    // applied them (dead code). That scaling is only meaningful for *velocity*
+    // preservation, which SyncModule handles separately via peer.vx/vy in the
+    // prediction path — so we intentionally keep this a pure fractional map.
+    // targetDpi is retained in the signature for API compatibility with callers
+    // that already pass it; it does not alter absolute-position projection.
+    (void)targetDpi;
 
-    // Calculate physical relative position across DPI boundaries
+    // Map normalized coordinate directly into target screen bounds.
     float normX = (float)peer.normalizedX / 65535.0f;
     float normY = (float)peer.normalizedY / 65535.0f;
-
-    // Scale by DPI ratio to preserve physical cursor motion feeling
-    float dpiRatio = effectiveTargetDpi / peerDpi;
-    (void)peerNativeWidth;
-    (void)peerNativeHeight;
-    (void)dpiRatio;
-
-    // Map normalized coordinate directly into target screen bounds
     outX = (int)(normX * (targetWidth - 1));
     outY = (int)(normY * (targetHeight - 1));
 
