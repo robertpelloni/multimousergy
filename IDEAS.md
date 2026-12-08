@@ -3,7 +3,7 @@
 ## Future Enhancements
 - **Multi-Platform Support (Priority)**: Refactor core modules into a platform-agnostic library. Implement `uinput` for Linux and `CGEvent` for macOS to provide native hardware injection.
 - **Wayland Integration**: Research Portal-based input capture for high-security Linux environments.
-- **File Transfer Engine**: Leverage the established chunking protocol to implement transparent drag-and-drop file transfers between machines.
+- **File Transfer Engine**: Leverage the established chunking protocol to implement transparent drag-and-drop file transfers between machines. — **DELIVERED**: `FileTransferEngine` implements chunked multi-part transfer with SHA-256 integrity validation (`AuthModule::ComputeFileSHA256`), batch queueing, peer targeting, and custom destination dirs. Unit-tested (6 test functions).
 - **File Drag-and-Drop**: Transparently move files between PCs via the network cursor.
 - **Custom Cursor Themes**: Allow users to skin the secondary cursors.
 - **Multi-Monitor Awareness**: Intelligent handling of multi-monitor setups on either side of the network.
@@ -22,13 +22,13 @@
 ### Feature Expansions
 - **Shared Clipboard History**: Persistent clipboard ring with search, synced across all peers. — **DELIVERED (2026-12-08, v0.1.98-alpha)**: `ClipboardHistory` class — bounded ring, case-insensitive search, dedup bump-to-recent, monotonic ids, thread-safe. Transport-agnostic with per-peer seam. Unit-tested (15 assertions).
 - **Remote Command Palette**: Ctrl+Shift+P style command interface to trigger actions on any connected peer. — **DELIVERED (2026-12-08, v0.1.100-alpha)**: `CommandPalette` class — fuzzy subsequence search, scored deterministic ranking, dispatch registry, thread-safe. Transport-agnostic with remote-dispatch seam. Unit-tested (20 assertions).
-- **Session Recording & Replay**: Record cursor movements + interactions for debugging and demo videos.
+- **Session Recording & Replay**: Record cursor movements + interactions for debugging and demo videos. — **DELIVERED (2026-12-08, v0.1.99-alpha)**: `SessionRecorder` class — Packet-level record/replay with faithful timing, binary save/load (corrupt/truncation rejection), bounded-memory option. Unit-tested (15 assertions).
 - **Bandwidth Adaptive Codec**: Dynamic H.264 bitrate/scale switching based on network conditions (already have CodecAPI hooks). — **DELIVERED (2026-12-08, v0.1.97-alpha)**: `VideoEncoder::SetBitrate()` (runtime ICodecAPI retune, no restart) + `VideoEncoder::RecommendBitrate()` (pure AIMD congestion control, severity-scaled, NaN-hardened). Unit-tested.
 - **Peer-to-Peer Filesystem Mount**: Mount remote peer's directory as local drive via the network cursor tunnel.
 - **Multi-User Whiteboard**: Collaborative drawing layer on top of the existing selection/interaction sync.
 
 ### Operational
 - **Windows Service Mode**: Run as a background Windows service with tray management, auto-start on boot.
-- **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry � expose via local HTTP server).
+- **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry — expose via local HTTP server). — **DELIVERED (2026-12-08, v0.1.94-alpha)**: `TelemetryServer` class serves an HTML dashboard + `/api/status` JSON + `/metrics` Prometheus at `http://localhost:8377/`, zero external dependencies.
 - **Auto-Update**: Delta patching via the existing file transfer chunking protocol.
 - **Telemetry Export**: Prometheus/OpenTelemetry metrics endpoint for the perf logs already being generated. — **DELIVERED (2026-12-08, v0.1.96-alpha)**: `GET /metrics` on the TelemetryServer serves Prometheus text exposition (v0.0.4) via `GetPrometheusMetrics()`, wired through `SetMetricsProvider`. Includes peer/transfer gauges + counters with id labels.
