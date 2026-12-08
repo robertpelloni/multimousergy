@@ -19,6 +19,7 @@
 #include "ClipboardHistory.hpp"
 #include "SessionRecorder.hpp"
 #include "CommandPalette.hpp"
+#include "CursorTheme.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -336,6 +337,63 @@ void test_command_palette() {
     assert(!cp.Dispatch("open"));          // gone after clear
 
     std::cout << "test_command_palette passed!" << std::endl;
+}
+
+void test_cursor_theme() {
+    std::cout << "Testing CursorTheme validation..." << std::endl;
+    int okCount = 0;
+    const int total = 12;
+
+    // Defaults: white, scale 1.0, no custom bitmap.
+    CursorTheme def;
+    if (def.R() == 255 && def.G() == 255 && def.B() == 255 && def.Scale() == 1.0f &&
+        !def.HasCustomBitmap()) {
+        ++okCount;
+    }
+
+    // Color channels are stored as given.
+    CursorTheme c(10, 20, 30, 1.0f);
+    if (c.R() == 10 && c.G() == 20 && c.B() == 30) ++okCount;
+
+    // Scale clamps below MIN_SCALE.
+    c.SetScale(0.001f);
+    if (c.Scale() == CursorTheme::MIN_SCALE) ++okCount;
+
+    // Scale clamps above MAX_SCALE.
+    c.SetScale(1000.0f);
+    if (c.Scale() == CursorTheme::MAX_SCALE) ++okCount;
+
+    // In-range scale is stored exactly.
+    c.SetScale(2.5f);
+    if (c.Scale() == 2.5f) ++okCount;
+
+    // NaN scale falls back to neutral 1.0.
+    c.SetScale(std::numeric_limits<float>::quiet_NaN());
+    if (c.Scale() == 1.0f) ++okCount;
+
+    // +inf scale falls back to neutral 1.0 (not clamped to MAX).
+    c.SetScale(std::numeric_limits<float>::infinity());
+    if (c.Scale() == 1.0f) ++okCount;
+
+    // -inf scale falls back to neutral 1.0.
+    c.SetScale(-std::numeric_limits<float>::infinity());
+    if (c.Scale() == 1.0f) ++okCount;
+
+    // EffectiveSize rounds and scales.
+    CursorTheme s(255, 255, 255, 2.0f);
+    if (s.EffectiveSize(32) == 64) ++okCount;
+    CursorTheme s2(255, 255, 255, 1.0f);
+    if (s2.EffectiveSize(32) == 32) ++okCount;
+
+    // Bitmap path: real path sets HasCustomBitmap; whitespace-only does not.
+    CursorTheme t(255, 255, 255, 1.0f, "cursors/arrow.bmp");
+    if (t.HasCustomBitmap() && t.BitmapPath() == "cursors/arrow.bmp") ++okCount;
+    t.SetBitmapPath("   \t\n");
+    if (!t.HasCustomBitmap() && t.BitmapPath().empty()) ++okCount;
+
+    std::cout << "CursorTheme validation: " << okCount << "/" << total << " checks passed!" << std::endl;
+    assert(okCount == total);
+    std::cout << "test_cursor_theme passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1365,6 +1423,7 @@ int main() {
     test_clipboard_history();
     test_session_recorder();
     test_command_palette();
+    test_cursor_theme();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
