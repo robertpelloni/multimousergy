@@ -4,7 +4,11 @@
 #include <vector>
 #include <functional>
 #include <cstdint>
-#include "webrtc_mock.hpp"
+// NOTE: The former webrtc_mock.hpp (empty PeerConnection/DataChannel/Track interface
+// stubs) was never referenced by WebRTCManager's implementation and has been archived
+// to archive/dead-scaffolding/. NetMux uses a self-contained WebRTC-style pipeline
+// (H.264 MFT encoder/decoder + SDP/ICE signaling + spatial audio) rather than the
+// ~200MB Google libwebrtc binary. See ROADMAP.md for the transport architecture.
 #include "VideoEncoder.hpp"
 #include "VideoDecoder.hpp"
 #include <map>
