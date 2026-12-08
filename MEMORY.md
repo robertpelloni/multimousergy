@@ -1,4 +1,50 @@
-# NetMux Memory - v0.1.95-alpha
+# NetMux Memory - v0.1.113-alpha
+
+## Cross-Cutting Architecture: Pure Transport-Agnostic Cores (2026-12-08)
+
+Every collaborative/auto-update feature added this session follows one deliberate shape:
+**a pure, transport-agnostic, in-memory core + a thin adapter**. Whiteboard, WhiteboardSync,
+ClipboardHistory, CommandPalette, SessionRecorder, CursorTheme, DragDropSession/Transfer,
+VoiceOverlay, DeltaPatcher, UpdateManifest, UpdatePlanner, UpdateInstaller, UpdateFeedBuilder,
+WindowsService all separate the testable logic from OS/network/disk. This is the codebase's
+strongest convention — follow it for any new feature.
+
+- **Why it matters**: it made ~60+ unit tests possible without hardware/network/filesystem, and
+  it kept the security-critical logic (delta apply, verify-before-commit, manifest decode) testable
+  in isolation. When the tested-but-orphaned models were later wired into `NetMuxFramework`, the
+  wiring was thin because the logic already existed and was proven.
+- **Wire-format convention**: transport-agnostic blobs use `Serialize()`/`Deserialize(blob, ok*)`
+  with **length-prefixed fixed-width little-endian** fields (see `DeltaPatcher`, `WhiteboardSync`,
+  `UpdateManifest`). Decode is strictly bounds-checked (length caps, truncation + trailing-garbage
+  rejection) because feed/packet data is hostile input. There is **no JSON parser** in this
+  codebase — JSON is hand-emitted for telemetry only; wire formats are binary length-prefixed.
+- **Verify-before-commit** is the auto-update safety invariant: `UpdateInstaller` resolves every
+  file, checks its SHA-256 against the plan, and rolls back the whole batch on any mismatch — an
+  aborted update is a no-op, never a half-written tree. Keep this invariant if the installer grows.
+
+## Testing Discipline (2026-12-08)
+
+- **NDEBUG silently disables assert()**: tests were being built in Release (`NDEBUG`), turning
+  ~329 `assert()` calls into no-ops — green runs proved nothing. Fixed by fail-hard **check-count
+  validation** (each test tracks `okCount`/`total` and `std::exit(1)` on mismatch) so a skipped or
+  miscounted check is caught. Keep the `okCount`/`total` idiom in every test; a wrong `total` is
+  itself caught by the counter (this surfaced real bugs in UpdateInstaller + UpdateFeedBuilder tests).
+- The **build is ground truth**. The LSP/opengrep/typos tooling produces many false positives here
+  (phantom "No such file" stale-revision errors, `typos:unknown` on `AIMD` = Additive Increase
+  Multiplicative Decrease, `*-silent (diagnostics incomplete)` artifacts, stale caches re-reporting
+  already-fixed symbols). A clean `cmake --build` + passing `NetMuxTests.exe` is the real signal.
+  When a diagnostic names a specific identifier/line, verify against the file + a compile before
+  acting — but a genuine undeclared-identifier/compile error IS real (the `m_rollackVersion` typo
+  broke the build and was caught this way).
+
+## UI / Electron Architecture
+
+`ui/` is an Electron shell: `main.js` spawns `NetMux.exe` with piped stdio, writes **one command
+per line** to its stdin, and reads JSON telemetry from stdout (`--headless`). `preload.js` exposes
+a scoped `electronAPI` via contextBridge; `index.html` is a card-based dashboard. The **IPC command
+contract** (TRANSFER/RECORD/DRAG*/WB*/HELP/CLEARHISTORY + the JSON telemetry fields) is documented
+in `README.md`. New commands need three touches: a `send-command`/specific IPC handler in `main.js`,
+an `electronAPI` method in `preload.js`, and a labeled + tooltip-ed button in `index.html`.
 
 ## UI and Network Stack Refactor
 
