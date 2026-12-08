@@ -65,3 +65,27 @@
 - [x] Implement configurable screen-switching hotkeys in InputEngine.
 - [x] Implement RFC 2104 / RFC 4231 HMAC-SHA256 message integrity verification in AuthModule.
 - [x] Implement token-bucket network rate limiter in NetworkManager.
+
+## Recently Completed (v0.1.96 → v0.1.107-alpha)
+
+- [x] Prometheus /metrics telemetry export (TelemetryServer::SetMetricsProvider + /metrics route, 11 metrics with id-labels, shared state with GetTelemetryJSON).
+- [x] Bandwidth-adaptive bitrate / AIMD (VideoEncoder::SetBitrate runtime ICodecAPI retune + RecommendBitrate pure congestion control).
+- [x] Shared clipboard history (ClipboardHistory: bounded ring, case-insensitive search, dedup bump-to-recent, thread-safe).
+- [x] Session recording & replay (SessionRecorder: packet-level record/replay with faithful timing, binary save/load with corruption rejection).
+- [x] Remote command palette (CommandPalette: fuzzy subsequence search, scored ranking, dispatch registry).
+- [x] Custom cursor skinning (CursorTheme value object: validated color/scale/bitmap-path, scale clamping with non-finite fallback).
+- [x] Multi-user whiteboard (Whiteboard: stroke-based collaborative drawing, per-peer concurrency, operation-stack undo/redo, hit-test, sync-ready export/ingest).
+- [x] File drag-and-drop complete (DragDropSession gesture state machine + DragDropTransfer glue -> FileTransferEngine::StartBatchTransfer).
+- [x] Auto-update pure core (DeltaPatcher + UpdateManifest + UpdatePlanner) with end-to-end integration test.
+- [x] TEST INTEGRITY FIX: neutralized NDEBUG so all assertions are enforced in Release builds; this exposed and let me fix 3 real bugs the dead asserts hid (nonexistent CommandPalette::Empty; two tests asserting impossible nullptr-encode behavior).
+- [x] SyncModule dead-code cleanup (removed computed-but-discarded DPI/scale factors in ScalePeerCoordinates + UpdatePeerPositions).
+- [x] Repository sanitization: recovered untracked Whiteboard source files into version control; reconciled all feature branches (all fully merged or redundant — nothing to merge).
+
+## Next Steps (remaining real gaps)
+
+- [ ] Auto-update installer/apply step: execute an UpdatePlanner::Plan (write verified files, honor rollback). Pure core is done; needs real file I/O + atomic swap.
+- [ ] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start.
+- [ ] Voice Overlay: WASAPI audio capture/stream bound to cursor focus areas.
+- [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).
+- [ ] Wire DragDropSession/DragDropTransfer + Whiteboard + CommandPalette into the live UI/event loop (models are complete + tested; the framework input/network glue is the remaining seam).
+- [ ] Cross-platform: uinput (Linux) and CGEvent (macOS) hardware injection are stubbed; real per-platform drivers remain.

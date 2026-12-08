@@ -64,7 +64,7 @@
 - [x] Integrated Video Chat: Synchronized webcam/audio streams.
 
 
-## Current Status (v0.1.92-alpha)
+## Current Status (v0.1.107-alpha)
 
 ### Fully Implemented & Verified
 - H.264 Hardware Encoder/Decoder (Media Foundation MFT, DXGI surface buffers, CodecAPI low-latency)
@@ -76,7 +76,20 @@
 - D3D11 Hardware Overlay + DXGI Desktop Duplication + WebRTC Pipeline
 - Spatial Viewport 3D Engine + Spatial Audio
 - Multi-cursor sync, conflict resolution, collaborative selection
+- Telemetry HTTP dashboard (TelemetryServer: HTML dashboard + /api/status JSON + /metrics Prometheus, zero deps)
+- Bandwidth-adaptive bitrate / AIMD (VideoEncoder::SetBitrate + RecommendBitrate)
+- Shared clipboard history (ClipboardHistory: bounded ring, search, dedup bump-to-recent)
+- Session recording & replay (SessionRecorder: packet-level record/replay, faithful timing, binary save/load)
+- Remote command palette (CommandPalette: fuzzy subsequence search, scored ranking, dispatch registry)
+- Custom cursor skinning (CursorTheme value object + OverlayEngine bitmap loader)
+- Multi-user whiteboard (Whiteboard: stroke-based collaborative drawing data model, undo/redo, hit-test)
+- File drag-and-drop (DragDropSession gesture state machine + DragDropTransfer glue -> FileTransferEngine)
+- Auto-update pure core (DeltaPatcher block-based binary delta + UpdateManifest versioned descriptor + UpdatePlanner install-decision, with an end-to-end integration test)
+- Test integrity hardened: all assertions enforced in Release builds (NDEBUG neutralized via #undef NDEBUG before <cassert>)
 
-### Remaining (Requires External SDKs)
-- DriverInterface: ViGEmBus/Interception SDK linking (needs .lib/.h from vendor)
+### Remaining (Requires External SDKs / OS Integration)
+- DriverInterface: ViGEmBus/Interception SDK runtime activation (needs install-interception.exe kernel driver on target machine)
+- Auto-update installer/apply step: real file I/O + rollback (pure core is complete)
+- Windows Service Mode: background service with tray management, auto-start (needs service-control integration)
+- Voice Overlay: audio capture/streaming bound to cursor focus (needs WASAPI/audio pipeline)
 - ~~Real libwebrtc integration (replace mock stubs with Google libwebrtc native headers)~~ — **RESOLVED (2026-12-08)**: NetMux deliberately uses a self-contained WebRTC-style pipeline (H.264 MFT encoder/decoder + SDP/ICE signaling + constant-power spatial audio pan + the existing UDP/TCP transport). The former `webrtc_mock.hpp` (empty PeerConnection/DataChannel/Track interface stubs) was verified to be **entirely unused** — 0 references to any mock class in `WebRTCManager.cpp` or `WebRTCManager.hpp` — and archived to `archive/dead-scaffolding/`. Pulling Google's ~200MB libwebrtc binary would add massive dependency weight with no functional gain; the custom pipeline is tested and working. Phantom blocker, not a real gap.
