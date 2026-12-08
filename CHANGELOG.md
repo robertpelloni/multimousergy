@@ -1,3 +1,9 @@
+## [0.1.110-alpha] - 2026-12-08
+
+### Added
+
+- **Windows Service Mode** (`WindowsService` module + CLI wiring): run NetMux as a background Windows service with auto-start and tray management. `WindowsService` wraps the Service Control Manager — `Install` (auto-start, own-process, with a service description), `Uninstall` (stop + delete), `Start`, `Stop`, `Status` (query-service-status mapping), and `RunAsService` (registers `ServiceMain` + a STOP/SHUTDOWN control handler, hosts an injected framework loop, reports RUNNING/STOP_PENDING/STOPPED). The pure core (`ParseServiceArgs` argv→action mapping + service identity) is separated from the thin SCM adapter so the command surface is unit-testable without admin or a live service database. `main.cpp` dispatches `install|uninstall|start|stop|status|help` to the SCM *before* any framework/socket/device init (no side effects), and `run` hosts the framework loop as a headless service (Session 0) with console-mode fallback when not SCM-started. Linked `advapi32`. `test_windows_service_args`: 13 assertions locking the argv→action mapping and service identity.
+
 ## [0.1.109-alpha] - 2026-12-08
 
 ### Added

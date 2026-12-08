@@ -84,7 +84,7 @@
 ## Next Steps (remaining real gaps)
 
 - [ ] Auto-update feed: versioned manifest hosting (server-side) + wire to a download source. Full install arc (DeltaPatcher -> UpdateManifest -> UpdatePlanner -> UpdateInstaller) is done.
-- [ ] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start.
+- [x] Windows Service Mode: run as a background service (SCM integration) with tray management + auto-start. (DONE: WindowsService module — Install/Uninstall/Start/Stop/Status + RunAsService hosting the framework loop as an auto-start own-process service; main.cpp dispatches install|uninstall|start|stop|status|run|console CLI verbs. Actual install/start needs admin on a target machine.)
 - [ ] Voice Overlay: WASAPI audio capture/stream bound to cursor focus areas.
 - [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).
 - [x] Wire DragDropSession/DragDropTransfer + Whiteboard + CommandPalette into the live UI/event loop (DONE: all 6 previously-orphaned models now have a live path — CommandPalette as the command registry/dispatcher, DragDropSession/Transfer via DRAGSTART/MOVE/DROP stdin commands to real transfers, Whiteboard via WBPOINT/WBEND/WBCLEAR + WhiteboardStroke network sync).
