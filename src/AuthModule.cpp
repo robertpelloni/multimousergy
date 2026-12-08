@@ -133,6 +133,28 @@ bool AuthModule::FinalizeHash(SHA256Context& ctx, unsigned char* outHash) {
     return success;
 }
 
+#include <fstream>
+#include <vector>
+
+// Convenience wrapper: computes SHA-256 of an entire file using streaming API.
+// Used by FileTransferEngine for drag-and-drop integrity validation.
+bool AuthModule::ComputeFileSHA256(const std::string& filePath, unsigned char* outHash) {
+    std::ifstream file(filePath, std::ios::binary);
+    if (!file.is_open()) return false;
+
+    auto ctx = CreateContext();
+    char buffer[8192];
+    while (file.read(buffer, sizeof(buffer)) || file.gcount() > 0) {
+        if (!UpdateHash(ctx, buffer, file.gcount())) {
+            file.close();
+            return false;
+        }
+    }
+    file.close();
+    return FinalizeHash(ctx, outHash);
+}
+
+
 std::string AuthModule::HashToHex(const unsigned char* hash) {
     std::stringstream ss;
     for (int i = 0; i < 32; ++i) {

@@ -14,6 +14,7 @@ public:
     static SHA256Context CreateContext();
     static bool UpdateHash(SHA256Context& ctx, const void* data, size_t len);
     static bool FinalizeHash(SHA256Context& ctx, unsigned char* outHash);
+    static bool ComputeFileSHA256(const std::string& filePath, unsigned char* outHash);
 
     // Converts a 32-byte hash to a hex string
     static std::string HashToHex(const unsigned char* hash);

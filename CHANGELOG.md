@@ -1,5 +1,14 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.91-alpha] - 2026-08-12
+### Added
+- ComputeFileSHA256 streaming file hash (cherry-picked from jules-implement-x11-frame-capture)
+- wmcodecdspuuid.lib and mf.lib linked for H.264 encoder/decoder MFT CLSIDs
+
+### Fixed
+- Linker errors for CLSID_CMSH264EncoderMFT/CLSID_CMSH264DecoderMFT (missing wmcodecdspuuid.lib)
+
+
 ### Added
 - Binary Packet Integrity Validation:
   - Added `ValidatePacket(const uint8_t* buffer, size_t size)` in `PacketSerializer`.

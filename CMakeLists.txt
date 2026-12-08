@@ -54,7 +54,7 @@ target_include_directories(NetMux PRIVATE include)
 # Windows specific libraries
 if(WIN32)
     add_definitions(-DNOMINMAX)
-    target_link_libraries(NetMuxLib user32 gdi32 d3d11 dxgi ws2_32 d3dcompiler bcrypt mfplat mfreadwrite mfuuid shell32)
+    target_link_libraries(NetMuxLib user32 gdi32 d3d11 dxgi ws2_32 d3dcompiler bcrypt mfplat mfreadwrite mfuuid mf wmcodecdspuuid shell32)
 
     if(ENABLE_INTERCEPTION)
         find_library(INTERCEPTION_LIB interception)
