@@ -30,6 +30,7 @@
 #include "DeltaPatcher.hpp"
 #include "UpdateManifest.hpp"
 #include "UpdatePlanner.hpp"
+#include "DragDropSession.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -714,6 +715,68 @@ void test_update_planner() {
         std::exit(1);
     }
     std::cout << "test_update_planner passed!" << std::endl;
+}
+
+void test_drag_drop_session() {
+    std::cout << "Testing DragDropSession state machine..." << std::endl;
+    int okCount = 0;
+    const int total = 16;
+
+    DragDropSession s;
+
+    // Initial: Idle, not active, no files.
+    if (s.CurrentState() == DragDropSession::State::Idle && !s.IsActive() && s.FileCount() == 0) ++okCount;
+
+    // Move/Drop/Cancel are no-ops when Idle.
+    s.Move(10, 10, 5);
+    if (s.CurrentState() == DragDropSession::State::Idle) ++okCount;
+    if (!s.Drop()) ++okCount;
+    if (!s.Cancel()) ++okCount;
+
+    // BeginDrag rejects empty file list and blank paths.
+    if (!s.BeginDrag({})) ++okCount;
+    if (!s.BeginDrag({ {"", 0} })) ++okCount;
+
+    // Valid BeginDrag -> Dragging, active, files recorded.
+    std::vector<DragDropSession::FileItem> files = { {"a.txt", 100}, {"b.txt", 200} };
+    if (s.BeginDrag(files) && s.CurrentState() == DragDropSession::State::Dragging &&
+        s.IsActive() && s.FileCount() == 2) ++okCount;
+
+    // A second BeginDrag while active is rejected.
+    if (!s.BeginDrag(files)) ++okCount;
+
+    // Move over empty space (peer 0) keeps Dragging.
+    s.Move(100, 200, 0);
+    if (s.CurrentState() == DragDropSession::State::Dragging && s.TargetPeerId() == 0) ++okCount;
+
+    // Move over a peer -> Hovering, target recorded, cursor tracked.
+    s.Move(300, 400, 42);
+    if (s.CurrentState() == DragDropSession::State::Hovering && s.TargetPeerId() == 42 &&
+        s.CursorX() == 300 && s.CursorY() == 400) ++okCount;
+
+    // Drop while Hovering succeeds -> Dropped, target retained.
+    if (s.Drop() && s.CurrentState() == DragDropSession::State::Dropped && s.TargetPeerId() == 42) ++okCount;
+
+    // Resolved: not active; Cancel/second Drop rejected.
+    if (!s.IsActive()) ++okCount;
+    if (!s.Cancel()) ++okCount;
+    if (!s.Drop()) ++okCount;
+
+    // Reset -> Idle, cleared.
+    s.Reset();
+    if (s.CurrentState() == DragDropSession::State::Idle && s.FileCount() == 0 && s.TargetPeerId() == 0) ++okCount;
+
+    // Drop on empty space (Dragging, no target) is rejected and stays Dragging.
+    s.BeginDrag(files);
+    s.Move(50, 50, 0);
+    if (!s.Drop() && s.CurrentState() == DragDropSession::State::Dragging) ++okCount;
+
+    std::cout << "DragDropSession: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: DragDropSession check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_drag_drop_session passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1753,6 +1816,7 @@ int main() {
     test_delta_patcher();
     test_update_manifest();
     test_update_planner();
+    test_drag_drop_session();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
