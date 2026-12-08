@@ -29,6 +29,7 @@
 #include "Whiteboard.hpp"
 #include "DeltaPatcher.hpp"
 #include "UpdateManifest.hpp"
+#include "UpdatePlanner.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -632,6 +633,87 @@ void test_update_manifest() {
         std::exit(1);
     }
     std::cout << "test_update_manifest passed!" << std::endl;
+}
+
+void test_update_planner() {
+    std::cout << "Testing UpdatePlanner install planning..." << std::endl;
+    int okCount = 0;
+    const int total = 11;
+
+    // Build a manifest: two files, one delta-from 1.0.0, one full.
+    UpdateManifest m;
+    m.SetVersion("1.1.0");
+    m.SetRollbackVersion("1.0.0");
+    UpdateManifest::FileEntry f1;
+    f1.targetPath = "bin/NetMux.exe";
+    f1.sha256Hex = std::string(64, 'a');
+    f1.deltaFrom = "1.0.0";
+    m.AddFile(f1);
+    UpdateManifest::FileEntry f2;
+    f2.targetPath = "bin/NetMuxTests.exe";
+    f2.sha256Hex = std::string(64, 'b');
+    m.AddFile(f2);
+    if (m.IsValid()) ++okCount;
+
+    // No current files, no base -> both full write.
+    std::map<std::string, std::string> none;
+    std::map<std::string, bool> noBase;
+    UpdatePlanner::Plan p1 = UpdatePlanner::BuildPlan(m, none, noBase);
+    if (p1.valid && p1.version == "1.1.0" && p1.rollbackVersion == "1.0.0") ++okCount;
+    if (p1.steps.size() == 2 && p1.skipped == 0 &&
+        p1.steps[0].mode == UpdatePlanner::InstallMode::FullWrite &&
+        p1.steps[1].mode == UpdatePlanner::InstallMode::FullWrite) ++okCount;
+
+    // Base available for f1 -> f1 becomes DeltaApply, f2 stays FullWrite.
+    std::map<std::string, bool> base1 = { {"bin/NetMux.exe", true} };
+    UpdatePlanner::Plan p2 = UpdatePlanner::BuildPlan(m, none, base1);
+    if (p2.steps.size() == 2 &&
+        p2.steps[0].mode == UpdatePlanner::InstallMode::DeltaApply &&
+        p2.steps[0].deltaFrom == "1.0.0" &&
+        p2.steps[1].mode == UpdatePlanner::InstallMode::FullWrite) ++okCount;
+
+    // Base explicitly unavailable -> f1 downgrades to FullWrite.
+    std::map<std::string, bool> base0 = { {"bin/NetMux.exe", false} };
+    UpdatePlanner::Plan p3 = UpdatePlanner::BuildPlan(m, none, base0);
+    if (p3.steps[0].mode == UpdatePlanner::InstallMode::FullWrite) ++okCount;
+
+    // File already at target (hash matches) -> skipped, not in steps.
+    std::map<std::string, std::string> current = { {"bin/NetMux.exe", std::string(64, 'a')} };
+    UpdatePlanner::Plan p4 = UpdatePlanner::BuildPlan(m, current, noBase);
+    if (p4.steps.size() == 1 && p4.skipped == 1 &&
+        p4.steps[0].targetPath == "bin/NetMuxTests.exe") ++okCount;
+
+    // All files at target -> no-op plan.
+    std::map<std::string, std::string> allCurrent = {
+        {"bin/NetMux.exe", std::string(64, 'a')},
+        {"bin/NetMuxTests.exe", std::string(64, 'b')}
+    };
+    UpdatePlanner::Plan p5 = UpdatePlanner::BuildPlan(m, allCurrent, noBase);
+    if (UpdatePlanner::IsNoOp(p5) && p5.steps.empty() && p5.skipped == 2) ++okCount;
+    if (!UpdatePlanner::IsNoOp(p1)) ++okCount;   // p1 has work -> not a no-op
+
+    // Expected hash is carried on each step for post-write verification.
+    if (p1.steps[0].expectedSha256Hex == std::string(64, 'a') &&
+        p1.steps[1].expectedSha256Hex == std::string(64, 'b')) ++okCount;
+
+    // Invalid manifest -> invalid plan, no steps.
+    UpdateManifest bad;
+    bad.SetVersion("not-a-version");
+    UpdatePlanner::Plan pBad = UpdatePlanner::BuildPlan(bad, none, noBase);
+    if (!pBad.valid && pBad.steps.empty()) ++okCount;
+
+    // Empty manifest (no files) -> valid=false (UpdateManifest rejects it).
+    UpdateManifest emptyM;
+    emptyM.SetVersion("1.0.0");
+    UpdatePlanner::Plan pEmpty = UpdatePlanner::BuildPlan(emptyM, none, noBase);
+    if (!pEmpty.valid) ++okCount;
+
+    std::cout << "UpdatePlanner: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: UpdatePlanner check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_planner passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1670,6 +1752,7 @@ int main() {
     test_whiteboard();
     test_delta_patcher();
     test_update_manifest();
+    test_update_planner();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
