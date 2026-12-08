@@ -8,6 +8,8 @@
 #include "ClipboardHistory.hpp"
 #include "SessionRecorder.hpp"
 #include "CommandPalette.hpp"
+#include "DragDropSession.hpp"
+#include "DragDropTransfer.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
@@ -143,5 +145,9 @@ private:
     // arg-taking stdin commands (TRANSFER, RECORD) still parse their args in the switch;
     // the palette handles no-arg commands (HELP, CLEARHISTORY) and powers the listing.
     CommandPalette m_commandPalette;
+    // File drag-and-drop: gesture state machine + glue to FileTransferEngine. The
+    // Electron UI drives it over the stdin pipe (DRAGSTART/MOVE/DROP commands); a resolved
+    // drop queues a real batch transfer via DragDropTransfer::Execute.
+    DragDropSession m_dragSession;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };

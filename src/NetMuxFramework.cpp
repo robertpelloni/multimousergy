@@ -1079,6 +1079,43 @@ void NetMuxFramework::ProcessStdinCommands() {
             } else {
                 std::cout << "[SessionRecorder] usage: RECORD start|stop" << std::endl;
             }
+        } else if (cmd == "DRAGSTART") {
+            // Begin a file drag: DRAGSTART <file> <sizeBytes>. The UI streams this as the
+            // user drags a file; DROP later resolves it to a transfer.
+            std::string file;
+            unsigned long long sizeBytes = 0;
+            ss >> file >> sizeBytes;
+            DragDropSession::FileItem item;
+            item.sourcePath = file;
+            item.sizeBytes = sizeBytes;
+            if (!m_dragSession.BeginDrag({ item })) {
+                std::cout << "[DragDrop] rejected DRAGSTART (empty/blank file or drag already active)" << std::endl;
+            }
+        } else if (cmd == "DRAGMOVE") {
+            // Move the drag cursor: DRAGMOVE <normX> <normY> <targetPeerId> (0 = empty space).
+            int nx = 0, ny = 0;
+            unsigned long long targetPeer = 0;
+            ss >> nx >> ny >> targetPeer;
+            m_dragSession.Move(nx, ny, targetPeer);
+        } else if (cmd == "DROP") {
+            // Resolve the drag as a drop onto the hovered peer -> queue the real transfer.
+            if (!m_dragSession.Drop()) {
+                std::cout << "[DragDrop] drop rejected (must be hovering a peer with a file)" << std::endl;
+            } else {
+                std::vector<unsigned long long> ids;
+                if (DragDropTransfer::Execute(m_fileTransfer, m_dragSession, ids)) {
+                    std::cout << "[DragDrop] dropped on peer " << m_dragSession.TargetPeerId()
+                              << ", queued " << ids.size() << " transfer(s)" << std::endl;
+                } else {
+                    std::cout << "[DragDrop] transfer failed to queue" << std::endl;
+                }
+                m_dragSession.Reset();
+            }
+        } else if (cmd == "DRAGCANCEL") {
+            if (m_dragSession.Cancel()) {
+                std::cout << "[DragDrop] drag cancelled" << std::endl;
+            }
+            m_dragSession.Reset();
         } else {
             // Fallback: route no-arg commands through the palette (HELP, CLEARHISTORY).
             // Unknown ids simply return false (no crash, no silent misroute).
