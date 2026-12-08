@@ -17,6 +17,7 @@
 #include "VideoEncoder.hpp"
 #include "VideoDecoder.hpp"
 #include "ClipboardHistory.hpp"
+#include "SessionRecorder.hpp"
 #include "WebRTCManager.hpp"
 #include "PacketSerializer.hpp"
 
@@ -187,6 +188,85 @@ void test_clipboard_history() {
     assert(hist.Empty());
 
     std::cout << "test_clipboard_history passed!" << std::endl;
+}
+
+// Tests SessionRecorder (event record + replay + save/load), v0.1.99-alpha.
+// Covers recording lifecycle, bounded-memory eviction, deterministic replay,
+// binary round-trip fidelity, and corrupt/wrong-version load rejection.
+void test_session_recorder() {
+    std::cout << "Testing SessionRecorder record + replay + serialization..." << std::endl;
+
+    SessionRecorder rec;
+    assert(!rec.IsRecording());
+    assert(rec.Empty());
+
+    // Record() ignored while not recording.
+    SessionRecorder::Event e0{};
+    e0.timeOffsetSec = 0.0; e0.type = 1; e0.x = 10; e0.y = 20;
+    assert(!rec.Record(e0));      // not started -> ignored
+    assert(rec.Empty());
+
+    // Start clears state and enables recording.
+    rec.Start();
+    assert(rec.IsRecording());
+
+    SessionRecorder::Event a{};
+    a.timeOffsetSec = 0.0; a.senderId = 1; a.type = 0; a.x = 100; a.y = 200; a.dpiScale = 1.25f;
+    SessionRecorder::Event b{};
+    b.timeOffsetSec = 0.5; b.senderId = 2; b.type = 3; b.x = 300; b.y = 400; b.down = true;
+    SessionRecorder::Event c{};
+    c.timeOffsetSec = 1.25; c.senderId = 1; c.type = 2; c.x = 500; c.y = 600; c.isSelecting = true;
+    assert(rec.Record(a));
+    assert(rec.Record(b));
+    assert(rec.Record(c));
+    assert(rec.Size() == 3);
+    assert(rec.Duration() > 1.2 && rec.Duration() < 1.3);  // 1.25 - 0.0
+
+    // Replay is chronological (oldest first) and preserves fields.
+    auto replay = rec.Replay();
+    assert(replay.size() == 3);
+    assert(replay[0].senderId == 1 && replay[0].x == 100);
+    assert(replay[1].senderId == 2 && replay[1].down == true);
+    assert(replay[2].isSelecting == true && replay[2].x == 500);
+
+    // Stop halts recording.
+    rec.Stop();
+    assert(!rec.IsRecording());
+    assert(!rec.Record(a));      // ignored after stop
+    assert(rec.Size() == 3);
+
+    // Save -> Load round-trip preserves all events and fields.
+    auto blob = rec.Save();
+    assert(!blob.empty());
+    SessionRecorder rec2;
+    assert(rec2.Load(blob));
+    assert(rec2.Size() == 3);
+    auto replay2 = rec2.Replay();
+    assert(replay2[0].x == 100 && replay2[0].dpiScale > 1.2f);
+    assert(replay2[2].isSelecting == true);
+
+    // Corrupt data (bad magic) rejected, state left cleared (not partial).
+    std::vector<uint8_t> bad = blob;
+    bad[0] ^= 0xFF;              // corrupt magic
+    SessionRecorder rec3;
+    assert(!rec3.Load(bad));
+    assert(rec3.Empty());        // cleared, not garbage
+
+    // Truncated buffer rejected (claimed count exceeds payload).
+    std::vector<uint8_t> trunc(blob.begin(), blob.begin() + blob.size() - 10);
+    SessionRecorder rec4;
+    assert(!rec4.Load(trunc));
+    assert(rec4.Empty());
+
+    // Bounded memory: capacity cap evicts oldest.
+    SessionRecorder capped(2);
+    capped.Start();
+    capped.Record(a); capped.Record(b); capped.Record(c);
+    assert(capped.Size() == 2);          // capped at 2
+    auto cr = capped.Replay();
+    assert(cr[0].senderId == 2);         // 'a' (oldest) evicted
+
+    std::cout << "test_session_recorder passed!" << std::endl;
 }
 
 void test_webrtc_manager_pipeline() {
@@ -1214,6 +1294,7 @@ int main() {
     test_video_codec_pipeline();
     test_adaptive_bitrate_recommendation();
     test_clipboard_history();
+    test_session_recorder();
     test_webrtc_manager_pipeline();
     test_webrtc_audio_pipeline();
     test_integrated_video_chat_sync();
