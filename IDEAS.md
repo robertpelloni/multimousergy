@@ -28,6 +28,7 @@
 - **Multi-User Whiteboard**: Collaborative drawing layer on top of the existing selection/interaction sync.
 
 ### Operational
+
 - **Windows Service Mode**: Run as a background Windows service with tray management, auto-start on boot.
 - **Web Dashboard**: Browser-based monitoring dashboard (the ui/index.html already has telemetry — expose via local HTTP server). — **DELIVERED (2026-12-08, v0.1.94-alpha)**: `TelemetryServer` class serves an HTML dashboard + `/api/status` JSON + `/metrics` Prometheus at `http://localhost:8377/`, zero external dependencies.
 - **Auto-Update**: Delta patching via the existing file transfer chunking protocol.
