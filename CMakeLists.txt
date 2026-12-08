@@ -4,6 +4,11 @@ project(NetMux VERSION 0.1.129 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Generate compile_commands.json so clangd/pi-lens resolve project include paths.
+# Without this, the linter reports "'Timer.hpp' file not found" and cascades
+# "unknown type name 'Timer'" errors even though MSVC builds cleanly.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Driver Support (Optional)
 option(ENABLE_INTERCEPTION "Enable Interception driver support" OFF)
 option(ENABLE_VIGEM "Enable ViGEmBus driver support" OFF)
@@ -58,10 +63,16 @@ if(WIN32)
     target_link_libraries(NetMuxLib user32 gdi32 d3d11 dxgi ws2_32 d3dcompiler bcrypt mfplat mfreadwrite mfuuid mf wmcodecdspuuid shell32)
 
     if(ENABLE_INTERCEPTION)
-        find_library(INTERCEPTION_LIB interception)
+        # Vendored Interception SDK lives in third_party/interception (x64 lib).
+        set(INTERCEPTION_SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/interception)
+        find_library(INTERCEPTION_LIB interception
+            PATHS ${INTERCEPTION_SDK_DIR}/lib/x64
+            NO_DEFAULT_PATH)
         if(INTERCEPTION_LIB)
             target_link_libraries(NetMuxLib ${INTERCEPTION_LIB})
+            target_include_directories(NetMuxLib PRIVATE ${INTERCEPTION_SDK_DIR}/include)
             target_compile_definitions(NetMuxLib PRIVATE USE_INTERCEPTION)
+            message(STATUS "Interception SDK: ${INTERCEPTION_LIB}")
         endif()
     endif()
 

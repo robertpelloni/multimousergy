@@ -1,4 +1,4 @@
-# NetMux Memory - v0.1.94-alpha
+# NetMux Memory - v0.1.95-alpha
 
 ## UI and Network Stack Refactor
 

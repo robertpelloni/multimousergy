@@ -1,5 +1,12 @@
 ## [0.1.129-alpha] - 2026-11-04
 
+## [0.1.95-alpha] - 2026-12-08
+### Added
+- Interception driver SDK vendored and linked (third_party/interception: x64+x86 lib/dll + header)
+- ENABLE_INTERCEPTION=ON now finds the SDK and defines USE_INTERCEPTION (driver layer uses real Interception API)
+- .clangd config + CMAKE_EXPORT_COMPILE_COMMANDS: fixes linter header resolution at the root
+
+
 ## [0.1.94-alpha] - 2026-12-07
 ### Added
 - HTTP Telemetry Dashboard at http://localhost:8377/ — live browser-based monitoring without Electron
