@@ -1279,6 +1279,106 @@ void test_update_feed_builder() {
     std::cout << "test_update_feed_builder passed!" << std::endl;
 }
 
+void test_update_client_fetch_install() {
+    // Chain the COMPLETE client-side consumption path through the real wire format and the
+    // real installer: build a feed manifest -> Serialize (hosted bytes) -> Deserialize (fetch +
+    // parse) -> UpdatePlanner::BuildPlan (from the DESERIALIZED manifest) ->
+    // UpdateInstaller::ApplyToMap (real apply/verify) -> confirm reconstructed bytes match the
+    // plan's expected hashes.
+    //
+    // Why this seam matters: test_update_manifest_wire proves the manifest round-trips and
+    // test_update_installer proves ApplyToMap works on a hand-built plan, but neither proves a
+    // manifest that has been through Serialize->Deserialize still yields a plan the installer
+    // accepts. If Deserialize silently dropped or altered a field (deltaFrom, sha256Hex), every
+    // unit test would still pass while the real client flow broke (a corrupted deltaFrom would
+    // flip a DeltaApply to a FullWrite, or a corrupted hash would trip verify-before-commit).
+    // This locks that link end-to-end, so hosting the feed is genuinely the only remaining
+    // external step for auto-update.
+    std::cout << "Testing full client update path (host -> Deserialize -> Plan -> Install)..." << std::endl;
+    int okCount = 0;
+    const int total = 10;
+
+    auto hashHex = [](const std::string& s) {
+        unsigned char d[32];
+        AuthModule::ComputeSHA256(s, d);
+        return AuthModule::HashToHex(d);
+    };
+
+    // Two install modes through the wire: a brand-new full file and a delta-applied file.
+    std::string fullTarget = "FULL-FILE-CONTENT-THROUGH-WIRE";
+    std::string base = "BASE-BASE-BASE-BASE-BASE";
+    std::string deltaTarget = base;
+    deltaTarget[3] = 'Z';   // small edit so a real block-delta is generated
+    DeltaPatcher::Patch deltaPatch = DeltaPatcher::Diff(base, deltaTarget);
+
+    // 1) Build the feed manifest exactly as UpdateFeedBuilder would emit it.
+    UpdateManifest manifest;
+    manifest.SetVersion("2.0.0");
+    manifest.SetRollbackVersion("1.9.0");
+    UpdateManifest::FileEntry fullEntry;
+    fullEntry.targetPath = "bin/full.bin";
+    fullEntry.sha256Hex = hashHex(fullTarget);
+    fullEntry.deltaFrom = "";   // full write (no delta base)
+    manifest.AddFile(fullEntry);
+    UpdateManifest::FileEntry deltaEntry;
+    deltaEntry.targetPath = "bin/delta.bin";
+    deltaEntry.sha256Hex = hashHex(deltaTarget);
+    deltaEntry.deltaFrom = "1.9.0";   // delta from the rollback version
+    manifest.AddFile(deltaEntry);
+    if (manifest.IsValid()) ++okCount;
+
+    // 2) Host + fetch: Serialize to bytes, then Deserialize as a client would after download.
+    std::string hosted = manifest.Serialize();
+    bool fetchOk = false;
+    UpdateManifest fetched = UpdateManifest::Deserialize(hosted, &fetchOk);
+
+    // 3) The fetched manifest is valid and preserves the fields the install depends on.
+    if (fetchOk && fetched.IsValid()) ++okCount;
+    if (fetched.Version() == "2.0.0" && fetched.RollbackVersion() == "1.9.0") ++okCount;
+    if (fetched.Files().size() == 2) ++okCount;
+    bool deltaFromOk = false, hashOk = false;
+    for (const auto& f : fetched.Files()) {
+        if (f.targetPath == "bin/delta.bin" && f.deltaFrom == "1.9.0") deltaFromOk = true;
+        if (f.targetPath == "bin/full.bin" && f.sha256Hex == hashHex(fullTarget)) hashOk = true;
+    }
+    if (deltaFromOk) ++okCount;   // deltaFrom survives the wire
+    if (hashOk) ++okCount;        // sha256Hex survives the wire
+
+    // 4) Plan from the FETCHED manifest. bin/delta.bin's base is held -> DeltaApply;
+    //    bin/full.bin has no base -> FullWrite. Nothing is already current -> both install.
+    std::map<std::string, bool> baseHeld = { {"bin/delta.bin", true}, {"bin/full.bin", false} };
+    std::map<std::string, std::string> current;   // fresh install (nothing present)
+    UpdatePlanner::Plan plan = UpdatePlanner::BuildPlan(fetched, current, baseHeld);
+    if (plan.valid && plan.steps.size() == 2) ++okCount;
+    bool sawDelta = false, sawFull = false;
+    for (const auto& s : plan.steps) {
+        if (s.targetPath == "bin/delta.bin" && s.mode == UpdatePlanner::InstallMode::DeltaApply) sawDelta = true;
+        if (s.targetPath == "bin/full.bin" && s.mode == UpdatePlanner::InstallMode::FullWrite) sawFull = true;
+    }
+    if (sawDelta && sawFull) ++okCount;   // the wire-carried deltaFrom drove a DeltaApply
+    if (plan.rollbackVersion == "1.9.0") ++okCount;
+
+    // 5) Real install: the payload carries the full bytes and the delta (base + patch).
+    UpdateInstaller::PayloadMap payload;
+    payload["bin/full.bin"].isDelta = false;
+    payload["bin/full.bin"].fullContent = fullTarget;
+    payload["bin/delta.bin"].isDelta = true;
+    payload["bin/delta.bin"].baseContent = base;
+    payload["bin/delta.bin"].patch = deltaPatch;
+    UpdateInstaller::FileMap files;   // fresh target tree
+    UpdateInstaller::Result r = UpdateInstaller::ApplyToMap(files, plan, payload);
+
+    // 6) Both files landed byte-exact, matching the hashes the plan expected from the wire.
+    if (r.ok && files["bin/full.bin"] == fullTarget && files["bin/delta.bin"] == deltaTarget) ++okCount;
+
+    std::cout << "client update path: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: client update path check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_client_fetch_install passed!" << std::endl;
+}
+
 void test_whiteboard_sync() {
     // Round-trip the Whiteboard stroke wire codec: encode -> decode -> byte-equal fields.
     // The codec is the transport bridge that lets ExportStrokes() results reach peers and
@@ -2462,6 +2562,7 @@ int main() {
     test_update_installer();
     test_update_manifest_wire();
     test_update_feed_builder();
+    test_update_client_fetch_install();
     test_voice_overlay();
     test_whiteboard_sync();
     test_windows_service_args();
