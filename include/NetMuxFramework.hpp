@@ -11,6 +11,7 @@
 #include "DragDropSession.hpp"
 #include "DragDropTransfer.hpp"
 #include "Whiteboard.hpp"
+#include "ChunkedReassembler.hpp"
 #include "AuthService.hpp"
 #include "FileTransferEngine.hpp"
 #include "WebRTCManager.hpp"
@@ -130,7 +131,10 @@ private:
     std::map<unsigned long long, unsigned int> m_lastSequence;
     std::map<unsigned long long, std::map<unsigned int, double>> m_tcpReplayCache;
     double m_lastClipboardTimestamp = 0;
-    std::map<unsigned long long, std::vector<char>> m_clipboardReassembly;
+    // Per-peer chunked-payload reassembly for ClipboardSync (a long paste exceeds one packet).
+    // The clear/append/dispatch-on-final framing is consolidated in ChunkedReassembler (shared
+    // with the whiteboard stroke path) so it lives in one tested place.
+    NetMux::ChunkedReassembler m_clipboardReassembly;
     // Shared clipboard history: accumulates every clipboard snippet that syncs across
     // peers (local sends + remote receives) into a bounded, searchable ring so users can
     // retrieve an earlier copy. Pure model (transport-agnostic); the transport layer owns
@@ -156,7 +160,8 @@ private:
     // share one drawing surface. Transport-agnostic core; this class owns the wiring.
     Whiteboard m_whiteboard;
     // Per-peer reassembly buffer for chunked WhiteboardStroke payloads (a stroke with many
-    // points can exceed one packet's payload). Mirrors m_clipboardReassembly.
-    std::map<uint64_t, std::vector<uint8_t>> m_whiteboardReassembly;
+    // points can exceed one packet's payload). Shares the consolidated ChunkedReassembler
+    // framing with m_clipboardReassembly.
+    NetMux::ChunkedReassembler m_whiteboardReassembly;
     std::map<unsigned long long, std::pair<int, int>> m_lastMasterSyncPos;
 };

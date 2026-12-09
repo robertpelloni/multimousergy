@@ -762,19 +762,17 @@ void NetMuxFramework::ProcessIncomingPackets() {
             if (IsPeerTrusted(peerId, inPkt.type)) {
                 double remoteTimestamp = m_sync.GetAdjustedTimestamp(peerId, inPkt.localTimestamp);
                 if (remoteTimestamp > m_lastClipboardTimestamp) {
-                    auto& buffer = m_clipboardReassembly[peerId];
-                    if (inPkt.chunkIndex == 0) buffer.clear();
                     int pSize = std::min(inPkt.payloadSize, (int)sizeof(inPkt.payload));
-                    buffer.insert(buffer.end(), inPkt.payload, inPkt.payload + pSize);
-                    if (inPkt.chunkIndex == inPkt.totalChunks - 1) {
-                        std::string fullText(buffer.begin(), buffer.end());
-                        m_clipboard.SetText(fullText);
-                        // Record the synced snippet into the shared history so users can
-                        // retrieve earlier copies (ClipboardHistory dedups + bounds the ring).
-                        m_clipboardHistory.Push(fullText);
-                        m_lastClipboardTimestamp = remoteTimestamp;
-                        buffer.clear();
-                    }
+                    m_clipboardReassembly.Feed(peerId, inPkt.chunkIndex, inPkt.totalChunks,
+                        reinterpret_cast<const uint8_t*>(inPkt.payload), pSize,
+                        [&](const std::vector<uint8_t>& full) {
+                            std::string fullText(full.begin(), full.end());
+                            m_clipboard.SetText(fullText);
+                            // Record the synced snippet into the shared history so users can
+                            // retrieve earlier copies (ClipboardHistory dedups + bounds the ring).
+                            m_clipboardHistory.Push(fullText);
+                            m_lastClipboardTimestamp = remoteTimestamp;
+                        });
                     if (m_settings.isServer) m_network.SendPacketToGroup(inPkt, inPkt.groupId);
                 }
             }
@@ -782,20 +780,18 @@ void NetMuxFramework::ProcessIncomingPackets() {
             // Reassemble a chunked stroke payload, decode it, and merge it into the shared
             // canvas via ApplyRemoteStroke. Mirrors the ClipboardSync chunk-reassembly path.
             if (IsPeerTrusted(peerId, inPkt.type)) {
-                auto& buffer = m_whiteboardReassembly[peerId];
-                if (inPkt.chunkIndex == 0) buffer.clear();
                 int pSize = std::min(inPkt.payloadSize, (int)sizeof(inPkt.payload));
-                buffer.insert(buffer.end(), inPkt.payload, inPkt.payload + pSize);
-                if (inPkt.chunkIndex == inPkt.totalChunks - 1) {
-                    Whiteboard::Stroke stroke;
-                    if (NetMux::DecodeStroke(buffer.data(), buffer.size(), stroke)) {
-                        stroke.authorPeerId = peerId;  // never trust a payload's claimed author
-                        m_whiteboard.ApplyRemoteStroke(stroke);
-                        std::cout << "[Whiteboard] remote stroke from peer " << peerId
-                                  << " (" << stroke.points.size() << " pts)" << std::endl;
-                    }
-                    buffer.clear();
-                }
+                m_whiteboardReassembly.Feed(peerId, inPkt.chunkIndex, inPkt.totalChunks,
+                    reinterpret_cast<const uint8_t*>(inPkt.payload), pSize,
+                    [&](const std::vector<uint8_t>& full) {
+                        Whiteboard::Stroke stroke;
+                        if (NetMux::DecodeStroke(full.data(), full.size(), stroke)) {
+                            stroke.authorPeerId = peerId;  // never trust a payload's claimed author
+                            m_whiteboard.ApplyRemoteStroke(stroke);
+                            std::cout << "[Whiteboard] remote stroke from peer " << peerId
+                                      << " (" << stroke.points.size() << " pts)" << std::endl;
+                        }
+                    });
                 if (m_settings.isServer) m_network.SendPacketToGroup(inPkt, inPkt.groupId);
             }
         } else if (inPkt.type == NetMuxPacketType::Handshake) {
@@ -1004,7 +1000,8 @@ void NetMuxFramework::PerformPeerCleanup() {
             m_authService.ClearPeer(id);
             m_fileTransfer.CleanupPeerTransfers(id);
             m_clipboard.CleanupPeer(id);
-            m_clipboardReassembly.erase(id);
+            m_clipboardReassembly.Clear(id);
+            m_whiteboardReassembly.Clear(id);   // drop any half-received stroke on peer loss
         }
         lastCleanup = m_loopTimer.ElapsedMilliseconds();
     }

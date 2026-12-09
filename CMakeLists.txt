@@ -37,6 +37,7 @@ set(LIB_SOURCES
     src/CursorTheme.cpp
     src/Whiteboard.cpp
     src/WhiteboardSync.cpp
+    src/ChunkedReassembler.cpp
     src/WindowsService.cpp
     src/UpdateFeedBuilder.cpp
     src/VoiceOverlay.cpp

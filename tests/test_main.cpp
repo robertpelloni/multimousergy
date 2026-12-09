@@ -32,6 +32,7 @@
 #include "UpdatePlanner.hpp"
 #include "UpdateInstaller.hpp"
 #include "WhiteboardSync.hpp"
+#include "ChunkedReassembler.hpp"
 #include "UpdateFeedBuilder.hpp"
 #include "VoiceOverlay.hpp"
 #include "WindowsService.hpp"
@@ -1496,6 +1497,107 @@ void test_update_feed_end_to_end() {
     std::cout << "test_update_feed_end_to_end passed!" << std::endl;
 }
 
+void test_chunked_reassembler() {
+    // Unit-test the consolidated chunk-reassembly framing in isolation (no packet/network/OS).
+    // This is the clear/append/dispatch-on-final logic that used to be duplicated across the
+    // clipboard and whiteboard receive paths; locking it here means the framing behavior can't
+    // drift between the two call sites (Section 5: combine redundant code paths).
+    std::cout << "Testing ChunkedReassembler framing..." << std::endl;
+    int okCount = 0;
+    const int total = 8;
+    using NetMux::ChunkedReassembler;
+
+    // 1) Multi-chunk: 3 chunks concatenate and the handler fires exactly once, on the final.
+    {
+        ChunkedReassembler r;
+        std::vector<uint8_t> got;
+        int fired = 0;
+        auto handler = [&](const std::vector<uint8_t>& full) { got = full; ++fired; };
+        bool d0 = r.Feed(1, 0, 3, (const uint8_t*)"AAA", 3, handler);
+        bool d1 = r.Feed(1, 1, 3, (const uint8_t*)"BBB", 3, handler);
+        bool d2 = r.Feed(1, 2, 3, (const uint8_t*)"CCC", 3, handler);
+        if (!d0 && !d1 && d2 && fired == 1 &&
+            std::string(got.begin(), got.end()) == "AAABBBCCC") ++okCount;
+    }
+
+    // 2) Single chunk (0 of 1): fires immediately.
+    {
+        ChunkedReassembler r;
+        std::vector<uint8_t> got; int fired = 0;
+        bool done = r.Feed(1, 0, 1, (const uint8_t*)"X", 1,
+            [&](const std::vector<uint8_t>& f) { got = f; ++fired; });
+        if (done && fired == 1 && std::string(got.begin(), got.end()) == "X") ++okCount;
+    }
+
+    // 3) Peer isolation: two peers' interleaved chunks never cross-contaminate.
+    {
+        ChunkedReassembler r;
+        std::string a, b;
+        r.Feed(1, 0, 2, (const uint8_t*)"a1", 2, [&](const std::vector<uint8_t>& f){ a.assign(f.begin(), f.end()); });
+        r.Feed(2, 0, 2, (const uint8_t*)"b1", 2, [&](const std::vector<uint8_t>& f){ b.assign(f.begin(), f.end()); });
+        r.Feed(1, 1, 2, (const uint8_t*)"a2", 2, [&](const std::vector<uint8_t>& f){ a.assign(f.begin(), f.end()); });
+        r.Feed(2, 1, 2, (const uint8_t*)"b2", 2, [&](const std::vector<uint8_t>& f){ b.assign(f.begin(), f.end()); });
+        if (a == "a1a2" && b == "b1b2") ++okCount;
+    }
+
+    // 4) Chunk 0 resets: a new message starting at chunk 0 discards a stale partial buffer.
+    {
+        ChunkedReassembler r;
+        std::vector<uint8_t> got;
+        r.Feed(1, 0, 3, (const uint8_t*)"STALE", 5, [](const std::vector<uint8_t>&){});   // abandoned
+        r.Feed(1, 0, 2, (const uint8_t*)"new", 3, [&](const std::vector<uint8_t>& f){ got = f; });
+        r.Feed(1, 1, 2, (const uint8_t*)"MSG", 3, [&](const std::vector<uint8_t>& f){ got = f; });
+        if (std::string(got.begin(), got.end()) == "newMSG") ++okCount;   // not "STALEnewMSG"
+    }
+
+    // 5) Defensive: totalChunks <= 0 never fires and drops partial state.
+    {
+        ChunkedReassembler r;
+        int fired = 0;
+        r.Feed(1, 0, 2, (const uint8_t*)"ab", 2, [&](const std::vector<uint8_t>&){ ++fired; });
+        bool done = r.Feed(1, 1, 0, (const uint8_t*)"cd", 2, [&](const std::vector<uint8_t>&){ ++fired; });
+        if (!done && fired == 0) ++okCount;
+    }
+
+    // 6) Clear() drops a pending buffer so stale bytes can't complete a later message.
+    {
+        ChunkedReassembler r;
+        int fired = 0;
+        std::vector<uint8_t> got;
+        r.Feed(1, 0, 2, (const uint8_t*)"ab", 2, [&](const std::vector<uint8_t>&){ ++fired; });
+        r.Clear(1);
+        bool done = r.Feed(1, 1, 2, (const uint8_t*)"cd", 2, [&](const std::vector<uint8_t>& f){ got = f; ++fired; });
+        if (done && fired == 1 && std::string(got.begin(), got.end()) == "cd") ++okCount;
+    }
+
+    // 7) Null / zero-size chunk is skipped without corrupting the buffer.
+    {
+        ChunkedReassembler r;
+        std::vector<uint8_t> got;
+        r.Feed(1, 0, 2, nullptr, 0, [](const std::vector<uint8_t>&){});
+        bool done = r.Feed(1, 1, 2, (const uint8_t*)"ZZ", 2, [&](const std::vector<uint8_t>& f){ got = f; });
+        if (done && std::string(got.begin(), got.end()) == "ZZ") ++okCount;
+    }
+
+    // 8) PendingPeers tracks in-progress partials and drops them on Clear.
+    {
+        ChunkedReassembler r;
+        r.Feed(1, 0, 2, (const uint8_t*)"ab", 2, [](const std::vector<uint8_t>&){});
+        r.Feed(2, 0, 2, (const uint8_t*)"cd", 2, [](const std::vector<uint8_t>&){});
+        bool ok = (r.PendingPeers() == 2);
+        r.Clear(1);
+        ok = ok && (r.PendingPeers() == 1);
+        if (ok) ++okCount;
+    }
+
+    std::cout << "ChunkedReassembler: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: ChunkedReassembler check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_chunked_reassembler passed!" << std::endl;
+}
+
 void test_whiteboard_sync() {
     // Round-trip the Whiteboard stroke wire codec: encode -> decode -> byte-equal fields.
     // The codec is the transport bridge that lets ExportStrokes() results reach peers and
@@ -2682,6 +2784,7 @@ int main() {
     test_update_client_fetch_install();
     test_update_feed_end_to_end();
     test_voice_overlay();
+    test_chunked_reassembler();
     test_whiteboard_sync();
     test_windows_service_args();
     test_drag_drop_transfer();
