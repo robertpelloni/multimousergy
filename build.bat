@@ -23,7 +23,11 @@ if not exist CMakeCache.txt (
 )
 
 rem Incremental build � only recompiles changed files
-cmake --build .
+rem Run the compile at BELOW-NORMAL priority so a heavy build cannot make the workstation
+rem unresponsive or hang the user session (throttle heavyweight processes). `start /wait` still
+rem propagates cmake's exit code into ERRORLEVEL, so the guard below is unchanged, and the whole
+rem cl.exe process tree inherits the below-normal priority class.
+start "" /belownormal /wait /b cmake --build .
 if %ERRORLEVEL% NEQ 0 (
     echo [Error] C++ build failed.
     exit /b %ERRORLEVEL%
