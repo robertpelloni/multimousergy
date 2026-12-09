@@ -1,4 +1,19 @@
-# NetMux Session Handoff - v0.1.113-alpha
+# NetMux Session Handoff - v0.1.114-alpha
+
+## Session Summary (2026-12-09, v0.1.113-alpha -> v0.1.114-alpha)
+
+### What landed (all committed + pushed, build green, 69 tests)
+- **Version governance single source of truth** (Section 4): version string was hardcoded in 5 places and had drifted (v0.1.90-alpha, v0.1.108-alpha) while VERSION.md said 0.1.113. CMake now reads VERSION.md -> `NETMUX_VERSION` compile definition -> `main.cpp`/`SystemTray.cpp` use the macro. `Version.hpp` #ifndef fallback keeps it declared in non-CMake contexts. Verified via `NetMux.exe --help`.
+- **Graceful NetMux stop/quit over stdin** (Section 3.B): fixed a real Windows defect - the Electron tray/IPC used `child.kill('SIGINT')`, which on Windows force-terminates (TerminateProcess) and SKIPS `framework.Shutdown()`, leaking the tray icon, telemetry server, WebRTC connection, and driver state. The framework now accepts a `QUIT|EXIT|STOP` command over stdin (sets `m_running=false` -> run loop exits -> `Shutdown()` runs full teardown); `ui/main.js` `stopNetMuxGracefully()` writes it and waits for clean close (3s force-kill fallback). All four stop/quit sites use it. Verified: piped QUIT -> full teardown (tray/telemetry/WebRTC), clean exit 0.
+- **Build throttling** (Section 3): `cmake --build` at below-normal priority via `start /belownormal /wait /b`.
+- **UI zero-ambiguity audit** (Section 3.A): all 10 onclick handlers resolve to real `electronAPI` bridge -> `spawn(NetMux.exe)` calls (no dead links / silent no-ops); every control has a tooltip; `sendCmd` degrades gracefully when the backend is absent.
+- **NetMux web-surface QA** (Section 4): telemetry dashboard `/` (HTTP 200, valid HTML) + `/metrics` (HTTP 200, Prometheus) serve correctly.
+- **netmux.log untracked** (runtime output; the existing `*.log` rule now governs it).
+
+### Key lessons this session (non-obvious)
+- **CMake configure-time cache trap (version bumps)**: CMake evaluates `file(READ VERSION.md)` at CONFIGURE time and CACHES it. Editing VERSION.md alone does NOT trigger a reconfigure - a bump silently keeps the old value in the binary. Caught only by running `NetMux.exe --help` after a bump (it still showed the old version). Fix: `set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS <path>/VERSION.md)` so an edit forces a reconfigure. Without this, "single source of truth" is a lie. ALWAYS smoke-test the built binary after a version bump.
+- **Windows `child.kill('SIGINT')` is a force-kill**: Node's `child.kill('SIGINT')` on Windows calls TerminateProcess (no POSIX signals), so it does NOT deliver a graceful interrupt. Any graceful stop of a spawned Windows child must go through an explicit stdin command (or a real console-ctrl path), never `kill('SIGINT')`.
+- **Recurring LSP phantom (`NETMUX_VERSION` undeclared)**: clangd reported "use of undeclared identifier NETMUX_VERSION" while the MSVC build + `compile_commands.json` (`-DNETMUX_VERSION=...`) + `NetMux.exe --help` all proved it defined. Stale-cache phantom; `Version.hpp` fallback retired it. Ground truth = build + binary output (consistent with the linter-phantom pattern above).
 
 ## Session Summary (2026-12-08, v0.1.108-alpha -> v0.1.113-alpha)
 
