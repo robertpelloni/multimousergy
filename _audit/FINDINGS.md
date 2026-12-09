@@ -58,6 +58,38 @@ may spin/retry. If the kernel hangs again, capture a Go stack dump (SIGQUIT / `p
 it to pin the goroutine. Suggested: a `restart-watchdog.ps1` (already present in `bin/`) that health-
 checks :7778 and auto-restarts on hang, plus periodic CPU-threshold alerting on the `hypernexus` PID.
 
+### Runaway root-cause investigation (2026-12-09, second pass) - STAYS OPEN (P1)
+The runaway **recurs on every kernel start**; the restart above was only a stopgap. Evidence:
+- Fresh kernel (PID 73900, started 17:50) already burned **4046 s CPU / 1180 MB** in ~50 min
+  (~1.35 cores sustained) while `/api/health` still returned 200 in 0.17 s. So the failure mode is
+  a **silent background spin + memory growth**, not an immediate hang - it runs hot for hours then
+  eventually stalls (the 25396 instance hit 12210 s CPU / 562 MB before hanging).
+- **Root cause NOT captured**: `.hypernexus/kernel-crash.log` is empty (CrashCapture only traps
+  fatals/panics, not spins); **no `/debug/pprof`** (404); no `procdump`/`dlv`/`gotoolstack` installed.
+  There is no goroutine stack of the live spin to identify the culprit.
+- **Not a config knob**: `.hypernexus/config.json` has no maintenance/interval/GC settings, no
+  HYPERNEXUS_* interval env vars. The churn is hardcoded in Go.
+- **Source audit inconclusive**: `go/internal/memorystore/sleep_cycle_hooks.go` (`DreamCycle`,
+  `BuryOrphanedMemories`) has only bounded DB-row loops - not the spin. Log line `[MemoryMaintenance]
+  Initial consolidation error: ConsolidateMemories update: context deadline exceeded` matches a
+  timeout-retry pattern (same as the old RepoGraph error) - a maintenance task that retries on
+  `context deadline exceeded` without backoff is the leading hypothesis, but unconfirmed.
+- **Mitigation is in place**: `scripts/kernel-watchdog.ps1` (363 lines, mature: liveness-vs-latency
+  distinction, protects MCP children, proper start anchoring + log redirect) **is running** (PID
+  2860) and auto-restarts the kernel on real death/hang, so the P0 outage cannot recur unattended.
+  It does NOT restart on the runaway (kernel stays responsive while hot), by design.
+
+**Recommended definitive next step:** add `net/http/pprof` to the Go kernel (Go 1.27.4 toolchain is
+present), rebuild, restart, and fetch `/debug/pprof/goroutine` while it spins to name the exact
+goroutine. That is a production-kernel rebuild + binary swap - deliberately NOT done autonomously;
+flagged for explicit go-ahead. Until then the watchdog is the guardrail.
+
+**Secondary finding (P2):** the watchdog log showed a dashboard restart loop ("failed to respond
+after 15s / unhealthy (shell or build assets failing)", 5 cycles 17:55-18:01) that self-resolved at
+18:02. Either the Next.js cold start exceeds the watchdog's 15 s check (false-positive loop) or the
+dashboard build assets are flaky. Dashboard is healthy now (200). Worth widening the watchdog's
+dashboard timeout or investigating the build-assets warning.
+
 ## NetMux (`${CWD}`) work this pass (separately, all committed + pushed at v0.1.114-alpha)
 - Graceful NetMux stop/quit over stdin (fixed a real Windows force-kill leak).
 - Version governance single source of truth (VERSION.md -> NETMUX_VERSION macro).
