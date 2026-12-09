@@ -22,7 +22,7 @@ if not exist CMakeCache.txt (
     )
 )
 
-rem Incremental build — only recompiles changed files
+rem Incremental build ï¿½ only recompiles changed files
 cmake --build .
 if %ERRORLEVEL% NEQ 0 (
     echo [Error] C++ build failed.
@@ -35,6 +35,29 @@ if exist ui\package.json (
     cd ui ^&^& call npm install ^&^& cd ..
 )
 
+rem Run the C++ unit-test suite to verify the build (a build is only trusted once tests pass).
+rem Redirect stdin from NUL so NetMuxTests never blocks waiting for console input in a
+rem non-interactive shell. Use goto labels + `if errorlevel` (runtime-checked) rather than a
+rem nested `if %ERRORLEVEL%` inside a parenthesized block, which is expanded at parse time and
+rem would miss the test result (the classic batch delayed-expansion trap).
+set "TEST_EXE="
+if exist build\NetMuxTests.exe set "TEST_EXE=build\NetMuxTests.exe"
+if exist build\Release\NetMuxTests.exe set "TEST_EXE=build\Release\NetMuxTests.exe"
+if not defined TEST_EXE goto NoTests
+echo [Info] Running unit tests...
+"%TEST_EXE%" ^< nul
+if errorlevel 1 goto TestsFailed
+echo [Info] All tests passed.
+goto BuildDone
+
+:TestsFailed
+echo [Error] Tests FAILED - build artifacts are present but not trustworthy.
+exit /b 1
+
+:NoTests
+echo [Warn] NetMuxTests.exe not found - skipped test verification.
+
+:BuildDone
 echo ==============================================
 echo [MultiMousergy] Build succeeded!
 echo ==============================================
