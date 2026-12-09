@@ -1074,6 +1074,18 @@ void NetMuxFramework::ProcessStdinCommands() {
         std::string cmd;
         ss >> cmd;
 
+        // Graceful shutdown command (Section 3.B - clean stop/quit). The controlling UI (Electron
+        // tray / Stop Engine) sends QUIT over stdin so we leave the run loop and let main() call
+        // Shutdown() for full teardown (driver handles, sockets, overlay). This matters on Windows:
+        // the parent's child.kill('SIGINT') force-terminates us via TerminateProcess and would skip
+        // Shutdown(), leaking driver/network/overlay state. Setting m_running=false is idempotent
+        // with the native tray-exit path and safe if Shutdown() is then called again (guarded).
+        if (cmd == "QUIT" || cmd == "EXIT" || cmd == "STOP") {
+            std::cout << "[Command] graceful shutdown requested; stopping run loop." << std::endl;
+            m_running = false;
+            return;
+        }
+
         if (cmd == "TRANSFER") {
             std::string filePath;
             unsigned long long targetPeer = 0;

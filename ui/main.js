@@ -76,6 +76,27 @@ function writeConfigFile(cfg) {
   }
 }
 
+// Graceful backend stop (Section 3.B - clean stop/quit): ask NetMux to exit over stdin so its
+// framework.Shutdown() runs and releases driver handles, sockets, and overlay state before we call
+// it stopped. On Windows the old child.kill('SIGINT') force-terminated the process (TerminateProcess)
+// and skipped that teardown, leaking resources. QUIT-over-stdin is now the primary path; a timed
+// force-kill is only a fallback for a process that hangs past 3s. We detach the module-level
+// netmuxProcess reference immediately so repeated Stop/Quit clicks cannot double-trigger the kill.
+function stopNetMuxGracefully() {
+  const proc = netmuxProcess;
+  if (!proc) return;
+  netmuxProcess = null;
+  const forceKill = setTimeout(() => {
+    try { proc.kill(); } catch (e) { /* already exited */ }
+  }, 3000);
+  proc.once('close', () => clearTimeout(forceKill));
+  if (proc.stdin && !proc.stdin.destroyed) {
+    proc.stdin.write('QUIT\n');
+  } else {
+    proc.kill();
+  }
+}
+
 function createTrayIcon() {
   const icon = nativeImage.createFromDataURL(
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUklEQVR4nGNgGHRgNBg+g4o5B0oY0AF5hv9kGvAfyRikBiSg2A34j0czugH4NGAzEptR2AzFaQDe9BgNl1EAMYECN8kYqE5fQ/g3Gqhh0AMA7+s8j+0XlR4AAAAASUVORK5CYII='
@@ -95,20 +116,14 @@ function createTrayIcon() {
     {
       label: 'Stop NetMux Backend',
       click: () => {
-        if (netmuxProcess) {
-          netmuxProcess.kill('SIGINT');
-          netmuxProcess = null;
-        }
+        stopNetMuxGracefully();
       }
     },
     { type: 'separator' },
     {
       label: 'Quit MultiMousergy',
       click: () => {
-        if (netmuxProcess) {
-          netmuxProcess.kill('SIGINT');
-          netmuxProcess = null;
-        }
+        stopNetMuxGracefully();
         app.quit();
       }
     }
@@ -179,10 +194,7 @@ ipcMain.handle('save-config', async (_event, config) => {
 });
 
 ipcMain.on('quit-app', () => {
-  if (netmuxProcess) {
-    netmuxProcess.kill('SIGINT');
-    netmuxProcess = null;
-  }
+  stopNetMuxGracefully();
   app.quit();
 });
 
@@ -368,8 +380,5 @@ ipcMain.on('start-netmux', (_event, config) => {
 });
 
 ipcMain.on('stop-netmux', () => {
-    if (netmuxProcess) {
-        netmuxProcess.kill('SIGINT');
-        netmuxProcess = null;
-    }
+    stopNetMuxGracefully();
 });
