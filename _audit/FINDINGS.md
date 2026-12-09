@@ -34,6 +34,30 @@ directive carries a guardrail: "do not terminate processes unless it is specific
 project." Restarting a control-plane kernel can drop in-memory state (L2/L3 memory, sessions) and
 disrupt other agents, so it was flagged for a human go-ahead rather than restarted autonomously.
 
+## RESOLUTION (2026-12-09) — kernel restarted and healthy
+
+Recovered the hung kernel surgically and confirmed healthy:
+- Diagnosed the runaway process: PID 25396 (the kernel on :7778) had accumulated **12210 s CPU**
+  and **562 MB** - a Go spin/deadlock, not idle (the `uptime` 0.00 reading was a meaningless
+  Git-Bash-on-Windows load figure).
+- Killed **only** the exact kernel PID (25396), preserving the separate `hypernexus.exe mcp`
+  bridge (PID 23640) that the agent tools run through. (Did NOT use `swap-kernel.ps1`, which kills
+  ALL `hypernexus` processes and would have taken down the MCP bridge.)
+- Restart via `bin\hypernexus.exe serve`. First attempt failed silently because the kernel needs
+  **`HYPERNEXUS_WORKSPACE_ROOT`** set (as `bin/restart-kernel.ps1` does); without it, `serve` cannot
+  locate its workspace and exits before binding :7778. With the env var set, startup proceeds
+  (clears the stale lock from the killed instance, reconnects MCP, rebuilds) and binds.
+- Verified: `curl :7778/api/health` -> **200 `{"ok":true,"service":"hypernexus-go","version":"1.0.116"}`**;
+  `hypernexus_system_status` -> **`Kernel: OK up 58s`** (memory intact: 1000 L2 / 11052 L3).
+
+### Recurrence risk / follow-up (P1)
+The root cause of the runaway spin (why PID 25396 burned 12210 s CPU) was **not** fully diagnosed -
+the live kernel runs hidden and logs nowhere, so there is no stack/profile of the spin. A prior log
+line `[RepoGraph] Background build failed: context deadline exceeded` hints at a background task that
+may spin/retry. If the kernel hangs again, capture a Go stack dump (SIGQUIT / `pprof`) before killing
+it to pin the goroutine. Suggested: a `restart-watchdog.ps1` (already present in `bin/`) that health-
+checks :7778 and auto-restarts on hang, plus periodic CPU-threshold alerting on the `hypernexus` PID.
+
 ## NetMux (`${CWD}`) work this pass (separately, all committed + pushed at v0.1.114-alpha)
 - Graceful NetMux stop/quit over stdin (fixed a real Windows force-kill leak).
 - Version governance single source of truth (VERSION.md -> NETMUX_VERSION macro).
