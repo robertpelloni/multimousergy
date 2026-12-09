@@ -1,3 +1,10 @@
+- [x] Tier-3 baseline health check (2026-12-09) — **CoreTests 1/1 PASSED** (4.6s,
+  CTest against the existing build). Build tree healthy (NetMux.exe present,
+  v0.1.114-alpha). No regressions from the recent ChunkedReassembler
+  consolidation. Next baseline slice candidates: wire the Python e2e/perf
+  scripts (tests/e2e_sync_test.py, perf_test.py) into CTest so the health
+  check covers them automatically.
+
 # TODO.md
 
 - [x] Create basic project structure (CMake, src, include).
