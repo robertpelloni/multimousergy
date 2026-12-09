@@ -1379,6 +1379,123 @@ void test_update_client_fetch_install() {
     std::cout << "test_update_client_fetch_install passed!" << std::endl;
 }
 
+void test_update_feed_end_to_end() {
+    // Prove the REAL producer's output installs correctly through the real wire + installer:
+    //   UpdateFeedBuilder::Build -> manifest.Serialize (hosted bytes) -> Deserialize (fetch) ->
+    //   UpdatePlanner::BuildPlan -> UpdateInstaller::ApplyToMap -> reconstructed == new build.
+    // test_update_client_fetch_install hand-builds the manifest; this closes the loop with the
+    // ACTUAL feed a build pipeline emits, so 'generate a feed, host it, download it, install it'
+    // is proven end-to-end and hosting the artifacts is genuinely the only external step (gate #4).
+    std::cout << "Testing full feed loop (Build -> host -> Plan -> Install)..." << std::endl;
+    int okCount = 0;
+    const int total = 8;
+
+    auto hashHex = [](const std::string& s) {
+        unsigned char d[32];
+        AuthModule::ComputeSHA256(s, d);
+        return AuthModule::HashToHex(d);
+    };
+
+    // A release with one updated file (delta from the prior version) and one brand-new file.
+    std::string updatedOld(200, 'A');            // large enough for a real block delta
+    std::string updatedNew = updatedOld;
+    updatedNew[10] = 'X'; updatedNew[150] = 'Y'; // small edits -> delta, not full
+    std::string brandNew = "BRAND-NEW-FILE-IN-THIS-RELEASE";
+
+    std::vector<UpdateFeedBuilder::FeedFile> files;
+    UpdateFeedBuilder::FeedFile f1;
+    f1.targetPath = "bin/app.bin";
+    f1.newContent = updatedNew;
+    f1.oldContent = updatedOld;
+    f1.hasOld = true;                            // existed in 1.0.0 -> FeedBuilder emits a delta
+    files.push_back(f1);
+    UpdateFeedBuilder::FeedFile f2;
+    f2.targetPath = "bin/new.bin";
+    f2.newContent = brandNew;
+    f2.hasOld = false;                           // new in this release -> ships full
+    files.push_back(f2);
+
+    // 1) The real feed producer emits a valid manifest + one artifact per file.
+    UpdateFeedBuilder::Feed feed = UpdateFeedBuilder::Build("2.0.0", "1.0.0", files);
+    if (feed.manifest.IsValid() && feed.artifacts.size() == 2) ++okCount;
+
+    // 2) Host + fetch: the manifest round-trips through the wire.
+    std::string hosted = feed.manifest.Serialize();
+    bool fetchOk = false;
+    UpdateManifest fetched = UpdateManifest::Deserialize(hosted, &fetchOk);
+    if (fetchOk && fetched.IsValid() && fetched.Files().size() == 2) ++okCount;
+
+    // 3) The updated file is marked as a delta from 1.0.0 (so the planner can DeltaApply).
+    bool sawDeltaMarker = false;
+    for (const auto& e : fetched.Files())
+        if (e.targetPath == "bin/app.bin" && e.deltaFrom == "1.0.0") sawDeltaMarker = true;
+    if (sawDeltaMarker) ++okCount;
+
+    // 4) Plan from the fetched manifest. The client holds the 1.0.0 base for bin/app.bin and is
+    //    currently on the old hash -> DeltaApply; bin/new.bin has no base -> FullWrite.
+    std::map<std::string, bool> baseHeld = { {"bin/app.bin", true}, {"bin/new.bin", false} };
+    std::map<std::string, std::string> current = {
+        {"bin/app.bin", hashHex(updatedOld)}   // client is on 1.0.0
+    };
+    UpdatePlanner::Plan plan = UpdatePlanner::BuildPlan(fetched, current, baseHeld);
+    if (plan.valid && plan.steps.size() == 2) ++okCount;
+    bool sawDelta = false, sawFull = false;
+    for (const auto& s : plan.steps) {
+        if (s.targetPath == "bin/app.bin" && s.mode == UpdatePlanner::InstallMode::DeltaApply) sawDelta = true;
+        if (s.targetPath == "bin/new.bin" && s.mode == UpdatePlanner::InstallMode::FullWrite) sawFull = true;
+    }
+    if (sawDelta && sawFull) ++okCount;
+
+    // 5) Assemble the installer payload from the REAL feed artifacts: a delta artifact carries a
+    //    serialized DeltaPatcher patch (deserialize it) + the held base; a full artifact's bytes
+    //    are the content. In production the held base is read from the client's installed file.
+    std::map<std::string, std::string> heldBase = { {"bin/app.bin", updatedOld} };
+    UpdateInstaller::PayloadMap payload;
+    for (const auto& a : feed.artifacts) {
+        UpdateInstaller::FilePayload p;
+        p.isDelta = a.isDelta;
+        if (a.isDelta) {
+            bool patchOk = false;
+            p.patch = DeltaPatcher::Deserialize(a.bytes, &patchOk);
+            p.baseContent = heldBase[a.targetPath];
+            if (!patchOk) {
+                std::cerr << "FATAL: feed artifact patch failed to deserialize" << std::endl;
+                std::exit(1);
+            }
+        } else {
+            p.fullContent = a.bytes;
+        }
+        payload[a.targetPath] = p;
+    }
+
+    // 6) Real install reconstructs exactly the new build (delta applied over the base).
+    UpdateInstaller::FileMap out;   // fresh target tree
+    UpdateInstaller::Result r = UpdateInstaller::ApplyToMap(out, plan, payload);
+    if (r.ok && out["bin/app.bin"] == updatedNew && out["bin/new.bin"] == brandNew) ++okCount;
+
+    // 7) The installed content's hashes match what the plan/manifest promised (verify-before-
+    //    commit agrees by construction).
+    bool hashesAgree = true;
+    for (const auto& s : plan.steps)
+        if (hashHex(out[s.targetPath]) != s.expectedSha256Hex) hashesAgree = false;
+    if (hashesAgree) ++okCount;
+
+    // 8) Re-planning after install is a no-op (already at 2.0.0).
+    std::map<std::string, std::string> after = {
+        {"bin/app.bin", hashHex(updatedNew)},
+        {"bin/new.bin", hashHex(brandNew)}
+    };
+    UpdatePlanner::Plan replan = UpdatePlanner::BuildPlan(fetched, after, baseHeld);
+    if (UpdatePlanner::IsNoOp(replan)) ++okCount;
+
+    std::cout << "full feed loop: " << okCount << "/" << total << " checks passed!" << std::endl;
+    if (okCount != total) {
+        std::cerr << "FATAL: full feed loop check mismatch (" << okCount << "/" << total << ")" << std::endl;
+        std::exit(1);
+    }
+    std::cout << "test_update_feed_end_to_end passed!" << std::endl;
+}
+
 void test_whiteboard_sync() {
     // Round-trip the Whiteboard stroke wire codec: encode -> decode -> byte-equal fields.
     // The codec is the transport bridge that lets ExportStrokes() results reach peers and
@@ -2563,6 +2680,7 @@ int main() {
     test_update_manifest_wire();
     test_update_feed_builder();
     test_update_client_fetch_install();
+    test_update_feed_end_to_end();
     test_voice_overlay();
     test_whiteboard_sync();
     test_windows_service_args();
