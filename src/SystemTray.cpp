@@ -1,4 +1,5 @@
 #include "SystemTray.hpp"
+#include "Version.hpp"
 
 #ifdef _WIN32
 
@@ -219,7 +220,7 @@ bool SystemTray::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             case WM_LBUTTONDBLCLK:
                 // Double-click: show about
                 ShowBalloon("MultiMousergy",
-                    "Cross-Network Multi-Cursor System\nv0.1.90-alpha",
+                    "Cross-Network Multi-Cursor System\nv" NETMUX_VERSION,
                     3000);
                 return true;
         }
@@ -251,7 +252,7 @@ LRESULT CALLBACK SystemTray::TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
         switch (LOWORD(wParam)) {
             case ID_TRAY_SHOW_STATS:
                 self->ShowBalloon("MultiMousergy Stats",
-                    "System is running.\nVersion: v0.1.90-alpha",
+                    "System is running.\nVersion: v" NETMUX_VERSION,
                     3000);
                 return 0;
             case ID_TRAY_TOGGLE_OVL:

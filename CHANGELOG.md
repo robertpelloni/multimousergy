@@ -1,4 +1,10 @@
+## [0.1.114-alpha] - 2026-12-08
+### Changed
+- **Version governance: single source of truth** (Section 4): the version string was hardcoded in FIVE places (CMakeLists `project()`, `main.cpp` help + tray tooltip, `SystemTray.cpp` about + tooltip) and had drifted to stale values (v0.1.90-alpha and v0.1.108-alpha) while `VERSION.md` said 0.1.113-alpha. CMake now reads `VERSION.md` once and exposes it as the `NETMUX_VERSION` compile definition (`target_compile_definitions` on NetMuxLib); `main.cpp`/`SystemTray.cpp` use the macro. A `Version.hpp` `#ifndef` fallback keeps the macro declared in non-CMake contexts (IDE / language-server), and `VERSION.md` is registered as a `CMAKE_CONFIGURE_DEPENDS` so a bump actually propagates (CMake otherwise caches the configure-time value). Surfaced and verified by running `NetMux.exe --help` (Section 4 smoke test): it caught that a `VERSION.md` bump did not reach the binary until the configure dependency was added. A version bump is now a one-file edit that cannot drift across help text, tray tooltip, and about dialog.
 ## [0.1.113-alpha] - 2026-12-08
+### Added
+- **ChunkedReassembler** (backfill): consolidated the duplicated clear/append/dispatch-on-final-chunk framing from the clipboard + whiteboard receive paths into one pure, unit-tested class (`test_chunked_reassembler`, 8 checks); also fixed the peer-prune loop to clear the whiteboard reassembly buffer (previously only clipboard). Section 5 "combine redundant code paths."
+- **Auto-update integration tests** (backfill): `test_update_client_fetch_install` (feed manifest -> `Serialize` -> `Deserialize` -> `BuildPlan` -> real `UpdateInstaller::Install`) and `test_update_feed_end_to_end` (real `UpdateFeedBuilder` output through the full loop), proving the entire production auto-update pipeline end-to-end.
 
 ### Added
 

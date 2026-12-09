@@ -1,5 +1,20 @@
 cmake_minimum_required(VERSION 3.20)
-project(NetMux VERSION 0.1.108 LANGUAGES CXX)
+# Single source of truth for the version string: VERSION.md (Section 4 - never hardcode the
+# version in application logic). CMake reads it here and exposes it to the code as the
+# NETMUX_VERSION compile definition, so a version bump is a one-file edit and the help text,
+# tray tooltip, and any other surface can never drift from the canonical value.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.md" NETMUX_VERSION_RAW)
+# Make VERSION.md a configure-time dependency so editing it triggers a CMake reconfigure (and thus
+# re-reads the version) on the next build. Without this, a VERSION.md bump would silently keep the
+# previously-configured version until some unrelated change forced a reconfigure - defeating the
+# one-file-bump purpose. (Caught by running NetMux.exe --help after a bump: it still showed the old
+# version until this dependency was added.)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.md")
+string(STRIP "${NETMUX_VERSION_RAW}" NETMUX_VERSION)
+# project() wants a numeric MAJOR.MINOR.PATCH; strip any -PRERELEASE suffix for it.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" NETMUX_VERSION_NUMERIC "${NETMUX_VERSION}")
+project(NetMux VERSION ${NETMUX_VERSION_NUMERIC} LANGUAGES CXX)
+message(STATUS "NetMux version: ${NETMUX_VERSION}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -66,6 +81,10 @@ set(LIB_SOURCES
 
 # Library
 add_library(NetMuxLib STATIC ${LIB_SOURCES})
+# Expose the version string (read from VERSION.md above) to all code that links NetMuxLib.
+# The escaped quotes make NETMUX_VERSION expand to a string literal ("0.1.113-alpha") in the
+# source, independent of the generator's handling of -D values.
+target_compile_definitions(NetMuxLib PUBLIC "NETMUX_VERSION=\"${NETMUX_VERSION}\"")
 target_include_directories(NetMuxLib PUBLIC include)
 
 # Executable
