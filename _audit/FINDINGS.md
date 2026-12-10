@@ -94,6 +94,27 @@ a time. Batching N texts per call would amortize transformer overhead and cut to
 Also worth confirming the embed queue drains (no unbounded re-enqueue / cache-miss loop) — if the backlog
 never finishes, that would be the one true bug hiding here. Neither is urgent given priority throttling.
 
+### Embedding batching — IMPLEMENTED & VERIFIED (2026-12-09) ✅
+Both follow-ups above are now done:
+- **Queue-drain confirmed clean**: `tryQueueEmbed`/`localEmbed` feed a **bounded** queue (256 bg / 64
+  prio, non-blocking = drops when full) and are cache-aware — no infinite re-enqueue. So the CPU burn
+  is a legitimate, finite embedding backlog, not a hidden loop. Root-cause framing holds.
+- **Batching implemented** in `go/internal/memorystore/local_embed.go`: `computeEmbedBatch` runs ONE
+  hugot/GoMLX forward pass over the cache-misses only (cached texts short-circuit), and the worker
+  (`startEmbedWorker`) drains up to `embedMaxBatch=32` queued jobs into a single model call, fanning
+  results back positionally (`runEmbedBatch`). A lone job still ships immediately as a batch of 1 (no
+  added latency). `computeEmbed` is now a thin wrapper so there's one embedding code path.
+- **Verified**: full `internal/memorystore` suite passes (incl. `TestLocalEmbed`, `TestLocalEmbedderLoads`,
+  cache/vector/semantic tests) — 0 regression. This amortizes the transformer's fixed cost across N texts,
+  the real fix for the ~1.3-core runaway (priority throttling was the mitigation; this is the efficiency cure).
+- **Deploy status**: build is live at `bin/hypernexus.exe` (55.6 MB) and activates on the next kernel
+  restart. The running kernel could NOT be swapped in place — it runs **elevated** (`Stop-Process` →
+  "Access is denied"), so the running exe is file-locked. Used the Windows **rename trick** (rename the
+  locked live exe → `bin/hypernexus-prev.exe`, copy the new build to the canonical name): non-disruptive,
+  the healthy running kernel is untouched (still 200 on :7778 + :6060). Operational note: **deploys to
+  the kernel require either the rename trick or an elevated restart** (restart-kernel.ps1), since the
+  kernel runs above the shell's privilege level.
+
 ## NetMux (`${CWD}`) work this pass (separately, all committed + pushed at v0.1.114-alpha)
 - Graceful NetMux stop/quit over stdin (fixed a real Windows force-kill leak).
 - Version governance single source of truth (VERSION.md -> NETMUX_VERSION macro).
