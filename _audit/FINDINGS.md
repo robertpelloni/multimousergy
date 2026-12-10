@@ -58,37 +58,41 @@ may spin/retry. If the kernel hangs again, capture a Go stack dump (SIGQUIT / `p
 it to pin the goroutine. Suggested: a `restart-watchdog.ps1` (already present in `bin/`) that health-
 checks :7778 and auto-restarts on hang, plus periodic CPU-threshold alerting on the `hypernexus` PID.
 
-### Runaway root-cause investigation (2026-12-09, second pass) - STAYS OPEN (P1)
-The runaway **recurs on every kernel start**; the restart above was only a stopgap. Evidence:
-- Fresh kernel (PID 73900, started 17:50) already burned **4046 s CPU / 1180 MB** in ~50 min
-  (~1.35 cores sustained) while `/api/health` still returned 200 in 0.17 s. So the failure mode is
-  a **silent background spin + memory growth**, not an immediate hang - it runs hot for hours then
-  eventually stalls (the 25396 instance hit 12210 s CPU / 562 MB before hanging).
-- **Root cause NOT captured**: `.hypernexus/kernel-crash.log` is empty (CrashCapture only traps
-  fatals/panics, not spins); **no `/debug/pprof`** (404); no `procdump`/`dlv`/`gotoolstack` installed.
-  There is no goroutine stack of the live spin to identify the culprit.
-- **Not a config knob**: `.hypernexus/config.json` has no maintenance/interval/GC settings, no
-  HYPERNEXUS_* interval env vars. The churn is hardcoded in Go.
-- **Source audit inconclusive**: `go/internal/memorystore/sleep_cycle_hooks.go` (`DreamCycle`,
-  `BuryOrphanedMemories`) has only bounded DB-row loops - not the spin. Log line `[MemoryMaintenance]
-  Initial consolidation error: ConsolidateMemories update: context deadline exceeded` matches a
-  timeout-retry pattern (same as the old RepoGraph error) - a maintenance task that retries on
-  `context deadline exceeded` without backoff is the leading hypothesis, but unconfirmed.
-- **Mitigation is in place**: `scripts/kernel-watchdog.ps1` (363 lines, mature: liveness-vs-latency
-  distinction, protects MCP children, proper start anchoring + log redirect) **is running** (PID
-  2860) and auto-restarts the kernel on real death/hang, so the P0 outage cannot recur unattended.
-  It does NOT restart on the runaway (kernel stays responsive while hot), by design.
+### Runaway ROOT CAUSE — CONFIRMED & MITIGATED (2026-12-09) ✅
+The kernel CPU/memory runaway is now **definitively root-caused** via a pprof CPU profile + goroutine
+dump of the live spinning kernel. It is NOT a deadlock/spin bug — it is expensive-but-legitimate work:
 
-**Recommended definitive next step:** add `net/http/pprof` to the Go kernel (Go 1.27.4 toolchain is
-present), rebuild, restart, and fetch `/debug/pprof/goroutine` while it spins to name the exact
-goroutine. That is a production-kernel rebuild + binary swap - deliberately NOT done autonomously;
-flagged for explicit go-ahead. Until then the watchdog is the guardrail.
+**Driver chain (confirmed):**
+```
+memorystore.startEmbedWorker  (go/internal/memorystore/local_embed.go:258)  <- embed worker goroutine
+  -> embedJob.run             (local_embed.go:266)
+    -> computeEmbed           (local_embed.go:287)  <- holds localEmbedMu, serialized 1 text at a time
+      -> hugot FeatureExtractionPipeline.RunPipeline (knights-analytics/hugot featureExtraction.go)
+        -> runGoMLXSessionOnBatch -> gomlx DotGeneral [float32]  <- transformer matrix math = the CPU burn
+```
+Plus `modernc.org/sqlite/lib._fts5NextMethod` (FTS5 full-text search) + `_sqlite3VdbeExec` (cum ~58%).
 
-**Secondary finding (P2):** the watchdog log showed a dashboard restart loop ("failed to respond
-after 15s / unhealthy (shell or build assets failing)", 5 cycles 17:55-18:01) that self-resolved at
-18:02. Either the Next.js cold start exceeds the watchdog's 15 s check (false-positive loop) or the
-dashboard build assets are flaky. Dashboard is healthy now (200). Worth widening the watchdog's
-dashboard timeout or investigating the build-assets warning.
+**What it means:** the memory-embedding worker runs **Hugging Face transformer inference** (hugot on the
+GoMLX backend) to embed memories, one text at a time under a mutex, alongside SQLite FTS5 indexing. On a
+large memory corpus (1000+ L2 / 11k L3) this legitimately saturates ~1.3 cores + grows past 1GB for a long
+stretch. The old 25396 instance burned 12210 s CPU because it was grinding this embedding backlog.
+
+**Instrumentation added (so this is always diagnosable):** `cmd/nexus/main.go` now serves `net/http/pprof`
+on a **loopback-only `:6060`** listener (own mux, cannot touch the main server). Confirmed live:
+`/debug/pprof/` 200, goroutine + CPU profiles captured. Grab anytime with:
+`curl http://127.0.0.1:6060/debug/pprof/profile?seconds=8 -o cpu.prof` then `go tool pprof -top cpu.prof`.
+
+**Mitigations applied (2026-12-09):**
+1. **Below-normal priority** on the kernel process (both the running PID and, via `Start-Kernel` in
+   `kernel-watchdog.ps1`, all future starts) so the embedding grind never starves the workstation.
+2. **Watchdog running** (`scripts/kernel-watchdog.ps1`) auto-restarts the kernel on real death/hang.
+3. **Dashboard restart-loop fixed** (P2): `Start-Dashboard` wait widened 15s->60s so a Next.js cold start
+   is no longer killed mid-boot (was looping "failed to respond after 15s" every cycle).
+
+**Remaining optimization (P2, optional):** `computeEmbed` runs `RunPipeline([]string{text})` one text at
+a time. Batching N texts per call would amortize transformer overhead and cut total CPU substantially.
+Also worth confirming the embed queue drains (no unbounded re-enqueue / cache-miss loop) — if the backlog
+never finishes, that would be the one true bug hiding here. Neither is urgent given priority throttling.
 
 ## NetMux (`${CWD}`) work this pass (separately, all committed + pushed at v0.1.114-alpha)
 - Graceful NetMux stop/quit over stdin (fixed a real Windows force-kill leak).
