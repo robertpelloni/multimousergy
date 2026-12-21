@@ -10,6 +10,12 @@
 ### Standing-rule constraint applied (no multi-model run)
 - The directive's Step 2 (Muse.ai side-chat + Gemini/ChatGPT debate) was **skipped**: HANDOFF records Robert's standing rule "NO multi-model consensus runs — direction comes from Robert alone," and standing rules outrank the prompt. No Muse.ai tab was open in Edge CDP `:9222` (tabs seen: Borg, HyperNexus, :3200/:7779 dashboards, extensions) and none was opened. Consensus step is reported, not executed.
 
+### Exhaustive Edge CDP E2E leg (same loop, after the push above)
+- Attached agent-browser to live Edge `:9222`, worked only in two self-created audit tabs (`netmux-audit`, `netmux-ui`), closed both afterwards. All 9 pre-existing user tabs (incl. the Muse.ai chat) untouched; no multi-model run per standing rule. An unrelated `127.0.0.1:5174` tab and later a `:3000` tab appeared from other on-machine activity; left alone.
+- Found + fixed 3 server defects in `src/TelemetryServer.cpp` (header-drain RST, accept-loop wedge, fake-200 routing — see CHANGELOG). Rebuilt (MSVC env), `ctest` 3/3 green on the fixed binary.
+- Verified live: HAR 13 requests / 0 failed on `/`; `/api/status` 200 + valid JSON; `/metrics` 200 in curl and Edge; unknown route 404 in both; dashboard status text "Updated" (was "Disconnected" before); console + page errors empty on every route; QUIT → full teardown → exit 0; Electron static UI renders full control surface, `toggleEngine`/`sendCmd` degrade gracefully without backend, malformed port input safe via existing NaN fallback. `netmux.cfg` hash-identical before/after (fills never saved).
+- Scratch removed (both HARs, cfg backup, build script). No orphaned processes: QA servers stopped by exact PID (7588, 22368, 88928).
+
 ### Pre-existing dirty tree (not mine, left for review)
 - Modified before this loop: CMakeLists.txt, MEMORY.md, README.md, ROADMAP.md, TODO.md, build.bat, src/PacketSerializer.cpp, tests/e2e_sync_test.py, tests/perf_test.py, tests/test_main.cpp, plus ~60 untracked fleet-cycle-entry files and tests/WIRE_FIX_SPEC.md. This loop's commit stages only its own fixes + docs; the rest is named here, not swept in.
 

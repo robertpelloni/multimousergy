@@ -128,7 +128,9 @@ bool TelemetryServer::Start(int port, std::function<std::string()> telemetryProv
         return false;
     }
 
-    if (listen(m_listenSocket, 4) == SOCKET_ERROR) {
+    // Backlog sized for a real browser: document + favicon + 500ms fetch
+    // polls can hold several concurrent connections per host.
+    if (listen(m_listenSocket, 16) == SOCKET_ERROR) {
         closesocket(m_listenSocket);
         m_listenSocket = INVALID_SOCKET;
         return false;
@@ -174,38 +176,71 @@ void TelemetryServer::AcceptLoop() {
 }
 
 void TelemetryServer::HandleClient(SOCKET client) {
-    char buf[1024];
-    int received = recv(client, buf, sizeof(buf) - 1, 0);
-    if (received <= 0) {
+    // Bound every client interaction: browsers open speculative/preconnect
+    // sockets that may sit idle, and a blocking recv() on one would wedge the
+    // single-threaded accept loop for all later requests. 5s is generous for
+    // loopback; anything slower is closed, never waited on.
+    DWORD recvTimeoutMs = 5000;
+    setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, (const char*)&recvTimeoutMs,
+               sizeof(recvTimeoutMs));
+    // Drain the full HTTP request headers BEFORE responding. Closing a socket
+    // with unread received bytes makes Windows send RST instead of FIN, which
+    // browsers surface as net::ERR_CONNECTION_RESET on the reused keep-alive
+    // connection (curl's tiny requests fit in one recv, which is why only real
+    // browsers saw the dashboard poll fail). Cap the read so hostile input
+    // cannot grow the buffer without bound.
+    std::string request;
+    request.reserve(2048);
+    char buf[2048];
+    bool headersComplete = false;
+    while (request.size() < 65536) {
+        int received = recv(client, buf, sizeof(buf), 0);
+        if (received <= 0) break;
+        request.append(buf, (size_t)received);
+        if (request.find("\r\n\r\n") != std::string::npos) {
+            headersComplete = true;
+            break;
+        }
+    }
+    if (!headersComplete) {
         closesocket(client);
         return;
     }
-    buf[received] = '\0';
 
-    std::string request(buf);
+    // Parse the request line ("METHOD SP PATH SP VERSION"). Substring matching
+    // is not enough here: a hostile path can embed "GET /api/status" verbatim.
+    std::string method, path;
+    size_t eol = request.find("\r\n");
+    {
+        std::istringstream requestLine(request.substr(0, eol));
+        requestLine >> method >> path;
+    }
+
     std::string response;
     std::string contentType = "text/plain";
+    std::string status = "200 OK";
 
-    if (request.find("GET /metrics") != std::string::npos) {
+    if (method == "GET" && path == "/metrics") {
         // Prometheus text exposition format (version 0.0.4). Scraped by
         // Prometheus / OpenTelemetry collectors. Kept in the same single-request
         // pattern as /api/status: generate on demand so gauges reflect live state.
         contentType = "text/plain; version=0.0.4; charset=utf-8";
         std::lock_guard<std::mutex> lock(m_providerMutex);
         response = m_metricsProvider ? m_metricsProvider() : "# metrics provider not configured\n";
-    } else if (request.find("GET /api/status") != std::string::npos) {
+    } else if (method == "GET" && path == "/api/status") {
         contentType = "application/json";
         std::lock_guard<std::mutex> lock(m_providerMutex);
         response = m_provider ? m_provider() : "{}";
-    } else if (request.find("GET /") != std::string::npos) {
+    } else if (method == "GET" && (path == "/" || path == "/index.html")) {
         contentType = "text/html; charset=utf-8";
         response = DASHBOARD_HTML;
     } else {
+        status = "404 Not Found";
         response = "Not Found";
     }
 
     std::ostringstream oss;
-    oss << "HTTP/1.1 200 OK\r\n"
+    oss << "HTTP/1.1 " << status << "\r\n"
         << "Content-Type: " << contentType << "\r\n"
         << "Content-Length: " << response.size() << "\r\n"
         << "Access-Control-Allow-Origin: *\r\n"
@@ -213,8 +248,15 @@ void TelemetryServer::HandleClient(SOCKET client) {
         << "\r\n"
         << response;
 
+    // Loop the send: a single send() may write partial bytes.
     std::string httpResponse = oss.str();
-    send(client, httpResponse.c_str(), (int)httpResponse.size(), 0);
+    size_t sentTotal = 0;
+    while (sentTotal < httpResponse.size()) {
+        int sent = send(client, httpResponse.c_str() + sentTotal,
+                        (int)(httpResponse.size() - sentTotal), 0);
+        if (sent <= 0) break;
+        sentTotal += (size_t)sent;
+    }
     closesocket(client);
 }
 
