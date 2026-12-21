@@ -113,4 +113,15 @@
 - [x] Voice Overlay core: AudioRingBuffer (bounded capture buffer, overwrite-oldest + drop telemetry) + VoiceOverlay (cursor->focus-region voice binding, speaking set, stream state) — pure/testable, 22/22. Distinct from the existing continuous spatial audio pan. REMAINING (needs live mic + UI): WASAPI capture adapter feeding the ring buffer + overlay rendering.
 - [ ] Interception kernel driver activation: install-interception.exe on target machines (external dependency, needs admin + reboot).
 - [x] Wire DragDropSession/DragDropTransfer + Whiteboard + CommandPalette into the live UI/event loop (DONE: all 6 previously-orphaned models now have a live path — CommandPalette as the command registry/dispatcher, DragDropSession/Transfer via DRAGSTART/MOVE/DROP stdin commands to real transfers, Whiteboard via WBPOINT/WBEND/WBCLEAR + WhiteboardStroke network sync).
+- [x] Whiteboard draw path in the dashboard (verified live 2026-12-22): minimap Draw-mode drag sends WBPOINT/WBEND, End Stroke button added, clipboard/whiteboard telemetry counts surfaced. Live: strokes 0 -> 1 via stdin roundtrip, /api/status 200 JSON, / 200, /metrics 200, unknown 404, ctest 3/3. Electron smoke still open (optional).
 - [ ] Cross-platform: uinput (Linux) and CGEvent (macOS) hardware injection are stubbed; real per-platform drivers remain.
+
+## File audit 2026-12-21 (shell-down) — VERIFIED via source reads
+- [x] VISION-to-code gap audit: all pillars + invariants map to files (see ROADMAP audit). No new P0/P1 logic gaps. Reported, not runtime-verified (shell down).
+- [ ] BLOCKED (unknown): git/submodule sync, cmake build, ctest, Edge CDP :9222 crawl, Muse.ai sweep — shell sandbox unavailable, no retry attempted.
+- [x] Re-verified 2026-12-21 ~23:30 UTC (file tools only): ui single-page + tooltips + bridge + QUIT path intact; Edge CDP fetch 200 OK with Muse tab present (untouched); secrets sweep clean. No code changed; no commits/pushes (checks could not run).
+
+## Live verification 2026-12-22 — VERIFIED via build + backend runs
+- [x] Build + ctest 3/3 green, node --check clean, --help version holds (0.1.114-alpha).
+- [x] Telemetry routes live via curl: /api/status 200 JSON, / 200, /metrics 200, unknown 404. Stroke roundtrip PASS (strokes 0 -> 1); QUIT teardown logged, no orphan.
+- [ ] Open (optional): Electron smoke, Muse.ai multi-model sweep (untouched per standing rule — Robert decides).

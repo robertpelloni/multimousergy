@@ -68,3 +68,10 @@ The UI and Network stacks were significantly refactored to resolve race conditio
 - The `NetworkManager` effectively prevents interleaving by buffering on a per-client basis. Integrating new network flows like WebRTC SDPs into the existing `NetworkManager::SendPacket` pipelines requires careful `std::min` clamping of `payloadSize` against the `payload` buffer (e.g. `sizeof(payload) - 1`) to prevent OOB reads by remote peers parsing strings out of standard statically-sized packet packets.
 - The `FileTransferEngine` can be reliably simulated in tests without relying on `NetworkManager` by generating mock `NetMuxPacketType::FileHeader` and `FileData` packets, passing them directly to a local receiver instance, and asserting on `isComplete` and `lastError` enums for SHA-256 verification and chunk reassembly.
 - The File Transfer Engine's interruption/resume logic relies on validating the SHA-256 hash and exact file size transmitted in the initial `FileHeader` packet. If a connection drops, resending the header allows the receiver to seamlessly continue appending `FileData` chunks to the existing buffer without discarding previously downloaded data.
+
+## Shell-down audit 2026-12-21 (file tools only)
+- VISION parity re-verified: single-page Electron dashboard carries tooltips + real bridge calls, tray exposes Show/Stop, QUIT-over-stdin remains the graceful stop path, VERSION.md stays the single source via CMake configure-depends. No new architectural lessons; external gates unchanged.
+
+## Live-probe lessons 2026-12-22 (verified this pass)
+- Prefer curl over PowerShell Invoke-WebRequest for localhost route checks: IWR timed out then threw NullReference on every 200 while 404s still surfaced — curl returned clean codes on all four routes.
+- Never redirect a long-lived NetMux stdout into a pipe nobody drains: headless telemetry spam + Perf lines fill the buffer and wedge the backend. Redirect to a log file (or run without --headless) and probe HTTP separately.

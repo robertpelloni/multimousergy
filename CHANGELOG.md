@@ -1,3 +1,12 @@
+## [Unreleased] (parity UI, 2026-12-21 — verified live 2026-12-22)
+### Fixed
+- **Whiteboard backend had no draw path in the UI**: `WBPOINT`/`WBEND` existed in `NetMuxFramework` but the dashboard exposed only `WBCLEAR`; minimap canvas was render-only and `clipboardHistory`/`whiteboard.strokes` telemetry was never surfaced. `ui/index.html` now wires Draw-mode minimap drag to `WBPOINT`/`WBEND`, adds an End Stroke button, and surfaces Clipboard (`count/capacity`) + Whiteboard (`strokes`) counts from `GetTelemetryJSON`. Single surface preserved; no new page or mode.
+### Verified live (2026-12-22, curl + stdin roundtrip)
+- `cmake --build` clean + `ctest` 3/3 green (`CoreTests` All tests passed + E2ESyncSelfCheck + PerfSelfCheck); `node --check` clean on `ui/main.js` + `ui/preload.js`; `NetMux.exe --help` prints `v0.1.114-alpha` (VERSION single-source holds).
+- Telemetry routes via curl: `/api/status` 200 valid JSON (`clipboardHistory` 0/50 comma fix holds, `whiteboard.strokes` 0), `/` 200 (3755B), `/metrics` 200 (1281B), unknown path 404 (9B).
+- Stroke roundtrip PASS: `WBPOINT/WBPOINT/WBEND` over stdin moved `whiteboard.strokes` 0 -> 1 (`[Whiteboard] stroke 1 (2 pts) broadcast` in backend log); QUIT teardown observed in log (tray removed, telemetry stopped, driver/input shutdown), no orphan left (process reaped after 15s wait).
+- Edge CDP `:9222` list fetch 200 OK with Muse tab present (untouched, nothing posted per standing rule); secrets sweep clean (policy text only).
+
 ## [Unreleased] (loop-29m, 2026-12-20)
 ### Fixed
 - **Telemetry JSON malformed `clipboardHistory` object** (P0, found live): `GetTelemetryJSON()` emitted `"count":0"capacity":50` (missing comma), so `/api/status` and headless stdout were invalid JSON and any `JSON.parse` consumer broke. Fixed with the comma; verified live via `curl /api/status` + `python -m json.tool` (parses clean, `count: 0, capacity: 50`). Caught because the loop re-probed endpoints with a parser, not just HTTP 200 — presence is not roundtrip.

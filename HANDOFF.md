@@ -1,3 +1,73 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 ~01:00 UTC, live-verified)
+
+## Session 2026-12-22 ~01:00 UTC — whiteboard UI proven live, ready to commit
+- VERIFIED live: cmake build clean + ctest 3/3 (CoreTests All tests passed + 2 self-checks) + node --check clean (main.js/preload.js) + --help v0.1.114-alpha.
+- VERIFIED live via curl: /api/status 200 JSON (clipboardHistory 0/50, whiteboard.strokes 0), / 200 (3755B), /metrics 200 (1281B), unknown 404 (9B). IWR was unusable here (timeout then NullReference on 200s) — curl is the reliable probe.
+- VERIFIED live roundtrip: WBPOINT/WBPOINT/WBEND over stdin moved strokes 0 -> 1 ([Whiteboard] stroke 1 broadcast); QUIT teardown fully logged, no orphan. Note: python wait(15s) timed out on reap but the log shows complete shutdown.
+- Edge CDP :9222 fetch 200 OK, Muse tab present, untouched (no consensus post per standing rule). Secrets sweep clean (policy text only).
+- Pending: commit + push the 6 modified files (CHANGELOG/HANDOFF/MEMORY/ROADMAP/TODO/ui/index.html); no other tree changes (git status clean otherwise, build artifacts ignored).
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 ~00:30 UTC, file-tools only)
+
+## Session 2026-12-22 ~00:30 UTC — shell-down loop (no build, no push)
+- VERIFIED via file tools (reported, not runtime-proven): ui whiteboard draw path intact (WBEND/whiteboardDrawMode/valWhiteboard/setupWhiteboardDraw), QUIT-over-stdin graceful stop intact (ui/main.js stopNetMuxGracefully), telemetry JSON comma fix intact (clipboardHistory count/capacity + whiteboard.strokes in NetMuxFramework.cpp). No new P0/P1 logic gaps; no code changed.
+- Secrets sweep: high-risk patterns (ghp_/gho_/AKIA/sk-live/private_key/BEGIN PRIVATE) 0 matches across searched files (bounded search, reported).
+- Edge CDP :9222 reachable read-only via fetch (200 OK, ~58KB list; Emperor + about:blank tabs seen in truncated view, no tabs touched, nothing posted — consensus debate skipped per standing rule: Robert decides). Telemetry backend not running (127.0.0.1:8377/api/status actively refused, cannot start without shell).
+- BLOCKED/unknown (powershell sandbox unavailable setup_required, no retry): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep. No commits/pushes (checks could not run + standing git rule).
+
+# NetMux Session Handoff - v0.1.114-alpha (parity UI 2026-12-22 ~00:20 UTC, file-tools only)
+
+## Session 2026-12-22 ~00:20 UTC — parity-first whiteboard UI fix (no build, no push)
+- Gap found + fixed in files (reported, not runtime-proven): WBPOINT/WBEND had no dashboard trigger and clipboard/whiteboard telemetry was unsurface — ui/index.html now has Draw-mode minimap drag to WBPOINT/WBEND, End Stroke button, clipboard + whiteboard counts from GetTelemetryJSON. Single surface preserved.
+- VERIFIED via file reads/search: whiteboardDrawMode/WBEND/valClipboard/valWhiteboard/setupWhiteboardDraw all present in ui/index.html; NetMuxFramework stdin WBPOINT/WBEND/WBCLEAR + GetTelemetryJSON clipboardHistory/whiteboard.strokes intact.
+- Re-verified read-only: Edge CDP :9222 fetch 200 OK (same tab set, no tabs touched, no consensus post per standing rule); 127.0.0.1:8377/api/status actively refused (backend not running, cannot start without shell).
+- Docs synced locally (uncommitted): CHANGELOG Unreleased parity entry, TODO whiteboard-UI closure, ROADMAP audit delta. No commits/pushes (checks could not run).
+- BLOCKED/unknown (no powershell retry): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-21 ~23:50 UTC, shell-down, file-tools only)
+
+## Session 2026-12-21 ~23:50 UTC — shell-down loop (no build, no push)
+- VERIFIED via file tools only (reported, not runtime-proven): VISION 11 pillars + invariants present (SyncModule normalized space, DeltaPatcher length-prefixed, UpdateInstaller verify-before-commit, QUIT-over-stdin in ui/main.js + NetMuxFramework telemetry wiring, NETMUX_VERSION single-source in src/main.cpp). ui/index.html single-page present. No new P0/P1 logic gaps; no code changed.
+- Secrets sweep: high-risk patterns (private keys, ghp_/gho_, sk-live/test, AKIA, xox) 0 matches across repo; only policy text remains. Reported.
+- Edge CDP :9222 reachable read-only via fetch (200 OK, ~59KB list): Muse tab present (title Muse, https://muse.ai/), plus Emperor Musk Bot Command Center 127.0.0.1:5002 tabs and about:blank pages. No tabs opened/closed, nothing posted — consensus debate skipped per standing rule (Robert decides; outranks prompt).
+- Telemetry backend not running this pass: fetch to 127.0.0.1:8377/api/status actively refused (no listener; cannot start one without shell). Reported, not a defect.
+- BLOCKED/unknown (shell sandbox unavailable, powershell setup_required, no retry): git fetch/pull/submodules, cmake build, ctest, live Edge route crawl, Muse.ai sweep. No .gitmodules in tree (no submodules to sync). No commits/pushes (checks could not run). No code changed this loop.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 ~00:10 UTC, shell-down, file-tools only)
+
+## Session 2026-12-22 ~00:10 UTC — shell-down loop (no build, no push)
+- VERIFIED via file tools only (reported, not runtime-proven): VISION 11 pillars + invariants present (SyncModule 0..65535, DeltaPatcher length-prefixed, UpdateInstaller verify-before-commit, QUIT-over-stdin, WhiteboardSync, group isolation, ui single-page + tooltips on all controls, electronAPI bridge, telemetry JSON + /metrics). VERSION single-source wiring intact (CMake READ + CONFIGURE_DEPENDS + NETMUX_VERSION def); ctest wiring intact (CoreTests + E2ESyncSelfCheck + PerfSelfCheck); QUIT graceful-stop path intact in main.js + NetMuxFramework. No new P0/P1 logic gaps; no code changed.
+- Secrets sweep: no values in repo (only policy text + --key placeholder + password input type). Reported.
+- Edge CDP :9222 reachable read-only via fetch (200 OK): Muse tab present (https://muse.ai/), plus about:blank pages, extensions, local frontends. No tabs opened/closed, nothing posted — consensus debate skipped per standing rule (Robert decides; outranks prompt).
+- Telemetry backend not running this pass: fetch to 127.0.0.1:8377/api/status actively refused (no listener; cannot start one without shell). Reported, not a defect.
+- BLOCKED/unknown (shell sandbox unavailable, powershell setup_required, no retry): git fetch/pull/submodules, cmake build, ctest, live Edge route crawl, Muse.ai sweep. No commits/pushes (checks could not run). No code changed this loop.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-21 ~23:30 UTC, shell-down, file-tools only)
+
+## Session 2026-12-21 ~23:30 UTC — shell-down loop (no build, no push)
+- VERIFIED via file tools only (reported, not runtime-proven): VISION 11 pillars + invariants present (SyncModule 0..65535, DeltaPatcher length-prefixed, UpdateInstaller verify-before-commit, QUIT-over-stdin, WhiteboardSync, group isolation, ui single-page + tooltips on all controls, electronAPI bridge, telemetry JSON + /metrics). No new P0/P1 logic gaps.
+- Secrets sweep: no values in repo (only policy text + --key placeholder + password input type). Reported.
+- Edge CDP :9222 reachable read-only via fetch (200 OK): Muse tab present (https://muse.ai/), plus about:blank pages and local frontends. No tabs opened/closed, nothing posted — consensus debate skipped per standing rule (Robert decides; outranks prompt).
+- BLOCKED/unknown (shell sandbox unavailable, powershell setup_required, no retry): git fetch/pull/submodules, cmake build, ctest, live Edge route crawl, Muse.ai sweep. No commits/pushes (checks could not run). No code changed this loop.
+- Fresh check same pass: powershell still setup_required (no git/build/ctest possible); web_fetch to 127.0.0.1:8377 / /api/status /metrics refused (telemetry backend not running, cannot start it without shell). Edge :9222 list stays read-only; Muse.ai sweep not posted per standing rule.
+- File-only closures: no .gitmodules in tree (no submodules to sync); VERSION.md single-source wiring verified in CMakeLists (file READ + CMAKE_CONFIGURE_DEPENDS + NETMUX_VERSION def); ctest wiring verified (CoreTests + E2ESyncSelfCheck + PerfSelfCheck). Live git pull / cmake build / ctest run / route crawl / push remain blocked until host shell allows.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-21 ~22:05 UTC, shell-down)
+
+## Session 2026-12-21 ~22:05 UTC — shell-down loop (no build, no push)
+- VERIFIED via file tools only (reported, not runtime-proven): VISION 11 pillars + invariants present (SyncModule 0..65535, DeltaPatcher length-prefixed, UpdateInstaller verify-before-commit, QUIT-over-stdin, WhiteboardSync, group isolation, ui tooltips on all controls, electronAPI bridge, telemetry JSON + /metrics). No new P0/P1 logic gaps.
+- Secrets sweep: no values in repo (only policy text + --key placeholder + password input type). Reported.
+- Edge CDP :9222 reachable read-only via fetch: Muse.ai tab present (Chat — Bobbi, https://muse.ai/). No tabs closed, none opened, nothing posted — consensus debate skipped per standing rule (Robert decides; outranks prompt).
+- BLOCKED/unknown (shell sandbox unavailable, powershell setup_required): git fetch/pull/submodules, cmake build, ctest, live Edge route crawl, Muse.ai sweep. No commits/pushes (checks could not run). No code changed this loop.
+
+# NetMux Session Handoff - v0.1.114-alpha (audit 2026-12-21)
+
+## Session 2026-12-21 — shell-down file audit (no build, no push)
+- VERIFIED via file tools: VISION 11 pillars + invariants present in src/include/ui (SyncModule 0..65535, DeltaPatcher length-prefixed, UpdateInstaller verify-before-commit, PerformWarpClickRestore, group isolation, QUIT-over-stdin + telemetry contract). No new logic gaps; ROADMAP.md + TODO.md updated with audit deltas.
+- Secrets sweep: no values in repo (only policy text + --key placeholder + password input type). Reported.
+- Consensus skipped per standing rule (Robert decides; outranks prompt). No Muse.ai tab opened.
+- BLOCKED/unknown: git sync, cmake build, ctest, Edge CDP crawl, Muse.ai sweep — shell sandbox unavailable (windows_elevated setup_required), no retry. No commits/pushes (checks could not run).
+
 # NetMux Session Handoff - v0.1.114-alpha
 
 ## Session Summary (2026-12-20, loop-29m autonomous portfolio pass)

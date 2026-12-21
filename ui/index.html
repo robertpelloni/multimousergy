@@ -673,7 +673,9 @@
                     <button class="btn-secondary" onclick="sendCmd('RECORD stop')" title="Stop session recording.">Stop Recording</button>
                     <button class="btn-secondary" onclick="sendCmd('CLEARHISTORY')" title="Clear the shared clipboard-history ring buffer.">Clear Clipboard History</button>
                     <button class="btn-secondary" onclick="sendCmd('WBCLEAR')" title="Clear the collaborative whiteboard canvas on this peer.">Clear Whiteboard</button>
+                    <button class="btn-secondary" onclick="sendCmd('WBEND')" title="Finalize the current whiteboard stroke and broadcast it to peers.">End Stroke</button>
                     <button class="btn-secondary" onclick="sendCmd('DRAGCANCEL')" title="Cancel any in-progress file drag without transferring.">Cancel Drag</button>
+                    <label style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px;" title="When checked, dragging on the minimap sends WBPOINT strokes to the backend; release sends WBEND.">Draw <input type="checkbox" id="whiteboardDrawMode" title="Draw whiteboard strokes on the minimap."></label>
                 </div>
             </div>
 
@@ -685,7 +687,7 @@
             <!-- Real-time Multi-Peer Minimap -->
             <div class="minimap-card">
                 <div class="card-header">
-                    <span class="card-title">Live Spatial Multi-Peer Minimap <span class="tooltip-tag" data-tooltip="Real-time multi-cursor coordinates, active focus ownership, and selection boxes.">?</span></span>
+                    <span class="card-title">Live Spatial Multi-Peer Minimap <span class="tooltip-tag" data-tooltip="Real-time multi-cursor coordinates, active focus ownership, and selection boxes. Check Draw in Session Commands, then drag here to paint whiteboard strokes (release ends the stroke).">?</span></span>
                     <button class="btn-secondary" onclick="clearMinimap()" title="Clear all peer markers and trails drawn on the spatial minimap canvas.">Clear Canvas</button>
                 </div>
                 <div class="minimap-wrapper">
@@ -732,6 +734,14 @@
                     <span class="metric-label">Virtual Driver</span>
                     <span class="metric-value" id="valDriver">Hardware HID</span>
                 </div>
+                <div class="metric-item">
+                    <span class="metric-label">Clipboard History</span>
+                    <span class="metric-value" id="valClipboard">0 / 0</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">Whiteboard Strokes</span>
+                    <span class="metric-value" id="valWhiteboard">0</span>
+                </div>
             </div>
 
         </div>
@@ -747,6 +757,7 @@
         window.addEventListener('DOMContentLoaded', async () => {
             clearMinimap();
             setupDropzone();
+            setupWhiteboardDraw();
 
             // Load persistent configuration from disk
             if (window.electronAPI && window.electronAPI.loadConfig) {
@@ -1024,6 +1035,45 @@
             });
         }
 
+        // Whiteboard drawing on the minimap: the backend owns stroke state
+        // (WBPOINT accumulates, WBEND broadcasts), so the canvas only sends
+        // points. Inverse of the peer render mapping below (1920x1080 logical).
+        // Rejected alternative: a separate whiteboard canvas — rejected because
+        // one unified surface beats a second fragmented view (parity-first).
+        function setupWhiteboardDraw() {
+            const wbCanvas = document.getElementById('minimap');
+            if (!wbCanvas) return;
+            let drawing = false;
+            const toLogical = (e) => {
+                const r = wbCanvas.getBoundingClientRect();
+                const px = Math.max(0, Math.min(e.clientX - r.left, r.width));
+                const py = Math.max(0, Math.min(e.clientY - r.top, r.height));
+                const x = ((px / r.width) * 1920).toFixed(1);
+                const y = ((py / r.height) * 1080).toFixed(1);
+                return `${x} ${y}`;
+            };
+            const drawMode = () => {
+                const box = document.getElementById('whiteboardDrawMode');
+                return !!(box && box.checked);
+            };
+            wbCanvas.addEventListener('mousedown', (e) => {
+                if (!drawMode()) return;
+                drawing = true;
+                sendCmd('WBPOINT ' + toLogical(e));
+            });
+            wbCanvas.addEventListener('mousemove', (e) => {
+                if (!drawing || !drawMode()) return;
+                sendCmd('WBPOINT ' + toLogical(e));
+            });
+            const endStroke = () => {
+                if (!drawing) return;
+                drawing = false;
+                sendCmd('WBEND');
+            };
+            wbCanvas.addEventListener('mouseup', endStroke);
+            wbCanvas.addEventListener('mouseleave', endStroke);
+        }
+
         // Canvas Minimap Rendering
         const canvas = document.getElementById('minimap');
         const ctx = canvas.getContext('2d');
@@ -1198,6 +1248,17 @@
                             driftEl.style.color = maxDrift > 10.0 ? '#ff3838' : '#00d2ff';
                         }
                     }
+                }
+
+                // Surface backend-owned collaboration state (single source of
+                // truth is GetTelemetryJSON; the UI only reads it back).
+                if (data && data.clipboardHistory) {
+                    const clipEl = document.getElementById('valClipboard');
+                    if (clipEl) clipEl.innerText = `${data.clipboardHistory.count || 0} / ${data.clipboardHistory.capacity || 0}`;
+                }
+                if (data && data.whiteboard) {
+                    const wbEl = document.getElementById('valWhiteboard');
+                    if (wbEl) wbEl.innerText = `${data.whiteboard.strokes || 0}`;
                 }
 
                 // Handle file transfer telemetry progress
