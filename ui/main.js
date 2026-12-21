@@ -161,10 +161,10 @@ function createWindow () {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
-    if (netmuxProcess) {
-      netmuxProcess.kill('SIGINT');
-      netmuxProcess = null;
-    }
+    // Graceful teardown so framework Shutdown() runs (tray/telemetry/driver release).
+    // On Windows kill('SIGINT') is TerminateProcess and skips Shutdown(); QUIT-over-stdin is
+    // the primary path with a timed force-kill fallback inside stopNetMuxGracefully().
+    stopNetMuxGracefully();
   })
 }
 
@@ -225,9 +225,11 @@ ipcMain.on('send-command', (_event, cmd) => {
 });
 
 ipcMain.on('start-netmux', (_event, config) => {
-  if (netmuxProcess) {
-    netmuxProcess.kill('SIGINT');
-  }
+  // Graceful restart: QUIT-over-stdin lets the old backend run Shutdown() (port/tray/driver
+  // release). Delay the new spawn so the old process releases its port before we rebind.
+  const hadOldBackend = !!netmuxProcess;
+  if (hadOldBackend) stopNetMuxGracefully();
+  const launch = () => {
 
   const fileCfg = {
     server_mode: config.isServer ? 'true' : 'false',
@@ -377,6 +379,9 @@ ipcMain.on('start-netmux', (_event, config) => {
         mainWindow.webContents.send('netmux-exit', code);
     }
   });
+  };
+  if (hadOldBackend) setTimeout(launch, 600);
+  else launch();
 });
 
 ipcMain.on('stop-netmux', () => {

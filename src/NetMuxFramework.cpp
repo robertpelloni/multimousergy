@@ -506,7 +506,7 @@ std::string NetMuxFramework::GetTelemetryJSON() {
     // many synced snippets are retained (bounded by ClipboardHistory's capacity).
     oss << "],\"clipboardHistory\":{";
     oss << "\"count\":" << m_clipboardHistory.Size();
-    oss << "\"capacity\":" << m_clipboardHistory.Capacity();
+    oss << ",\"capacity\":" << m_clipboardHistory.Capacity();
     oss << "},\"sessionRecording\":{";
     oss << "\"active\":" << (m_sessionRecorder.IsRecording() ? "true" : "false");
     oss << "},\"commands\":{";
