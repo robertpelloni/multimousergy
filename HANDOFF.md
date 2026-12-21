@@ -5,7 +5,7 @@
 - VERIFIED live via curl: /api/status 200 JSON (clipboardHistory 0/50, whiteboard.strokes 0), / 200 (3755B), /metrics 200 (1281B), unknown 404 (9B). IWR was unusable here (timeout then NullReference on 200s) — curl is the reliable probe.
 - VERIFIED live roundtrip: WBPOINT/WBPOINT/WBEND over stdin moved strokes 0 -> 1 ([Whiteboard] stroke 1 broadcast); QUIT teardown fully logged, no orphan. Note: python wait(15s) timed out on reap but the log shows complete shutdown.
 - Edge CDP :9222 fetch 200 OK, Muse tab present, untouched (no consensus post per standing rule). Secrets sweep clean (policy text only).
-- Pending: commit + push the 6 modified files (CHANGELOG/HANDOFF/MEMORY/ROADMAP/TODO/ui/index.html); no other tree changes (git status clean otherwise, build artifacts ignored).
+- Pushed: commit 55b0d92 to origin/main (ebd4c8e..55b0d92), tree clean and in sync, no orphan backend. Follow-up: this HANDOFF push-result line.
 
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 ~00:30 UTC, file-tools only)
 
