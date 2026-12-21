@@ -9,7 +9,7 @@ and a video/spatial workspace.
 
 ## Status
 
-**Active prototype.** Version **0.1.112-alpha** (single source of truth: `VERSION.md`).
+**Active prototype.** Version **0.1.114-alpha** (single source of truth: `VERSION.md`).
 MIT licensed (see `LICENSE`).
 
 Recent milestones: the auto-update engine is complete end-to-end, all previously

@@ -22,7 +22,7 @@ if not exist CMakeCache.txt (
     )
 )
 
-rem Incremental build � only recompiles changed files
+rem Incremental build - only recompiles changed files
 rem Run the compile at BELOW-NORMAL priority so a heavy build cannot make the workstation
 rem unresponsive or hang the user session (throttle heavyweight processes). `start /wait` still
 rem propagates cmake's exit code into ERRORLEVEL, so the guard below is unchanged, and the whole

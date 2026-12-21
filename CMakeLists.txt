@@ -74,7 +74,6 @@ set(LIB_SOURCES
     src/VideoEncoder.cpp
     src/VideoDecoder.cpp
     src/SpatialViewport.cpp
-    src/WebcamCapture.cpp
     src/SystemTray.cpp
     src/TelemetryServer.cpp
 )
@@ -82,7 +81,7 @@ set(LIB_SOURCES
 # Library
 add_library(NetMuxLib STATIC ${LIB_SOURCES})
 # Expose the version string (read from VERSION.md above) to all code that links NetMuxLib.
-# The escaped quotes make NETMUX_VERSION expand to a string literal ("0.1.113-alpha") in the
+# The escaped quotes make NETMUX_VERSION expand to a string literal ("0.1.114-alpha") in the
 # source, independent of the generator's handling of -D values.
 target_compile_definitions(NetMuxLib PUBLIC "NETMUX_VERSION=\"${NETMUX_VERSION}\"")
 target_include_directories(NetMuxLib PUBLIC include)
@@ -146,3 +145,16 @@ add_executable(NetMuxTests
 )
 target_link_libraries(NetMuxTests NetMuxLib)
 add_test(NAME CoreTests COMMAND NetMuxTests)
+
+# Python e2e/perf scripts run in offline self-check mode only (no server needed).
+# The default script behavior is a fire-and-forget UDP sender that exits 0 even
+# with nothing listening, so wiring the default mode into CTest would be a
+# vacuous green. --self-check instead asserts packet-layout round-trips and
+# exits non-zero on failure.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+    add_test(NAME E2ESyncSelfCheck
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e_sync_test.py --self-check)
+    add_test(NAME PerfSelfCheck
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/perf_test.py --self-check)
+endif()

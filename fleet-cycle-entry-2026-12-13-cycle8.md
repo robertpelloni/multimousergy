@@ -1,0 +1,8 @@
+## Cycle entry 2026-12-13 (steady-state, ~25 min) — cycle8
+
+- No tree edits this cycle (deliberate): with no shell, any code/CMake/Python change would ship unvalidated. Prior hygiene edits re-verified as intact by read-back, no commits made.
+- Re-verified prior hygiene: `VERSION.md` = `0.1.114-alpha`; `README.md:12` holds 0.1.114-alpha; `CMakeLists.txt:73` holds a single `src/WebcamCapture.cpp` entry in LIB_SOURCES (search shows one hit); `ROADMAP.md:67` Current Status v0.1.114-alpha; `MEMORY.md:1` title v0.1.114-alpha; `TODO.md:6-10` CAUTION present (do NOT add e2e/perf scripts to CTest as-is).
+- Statically corroborated the 69-test claim (still UNVERIFIED by run): `tests/test_main.cpp` lines 2752-2820 hold 69 `test_()` calls from `test_config_manager()` through `test_packet_serializer_validation()` (counted via search, 69 hits). Pass/fail stays UNVERIFIED, no build or NetMuxTests run (no shell).
+- Re-corroborated queue item 3 scoping from prior full reads: `tests/e2e_sync_test.py` and `tests/perf_test.py` are fire-and-forget UDP senders to 127.0.0.1:5555/9999 with no assert and no non-zero exit path. Wiring into CTest as-is would be vacuous green. TODO caution stands, left untouched.
+- Blocker (unchanged): `muse.powershell` down (`sandbox enforcement unavailable: windows_elevated setup_required`), so no git status/branch/log, no build, no test run. `report.md` still non-UTF-8 per the file reader (inspected via search only). Unblocks by: Robert/lane restoring shell approval.
+- Next cycle: with working shell, `git status --short --branch`, `git log --oneline -8`, build + NetMuxTests run (confirm/retract the 69 green); then implement the Python scripts' offline self-check mode and wire that mode into CTest.

@@ -16,6 +16,11 @@
 - Verified live: HAR 13 requests / 0 failed on `/`; `/api/status` 200 + valid JSON; `/metrics` 200 in curl and Edge; unknown route 404 in both; dashboard status text "Updated" (was "Disconnected" before); console + page errors empty on every route; QUIT → full teardown → exit 0; Electron static UI renders full control surface, `toggleEngine`/`sendCmd` degrade gracefully without backend, malformed port input safe via existing NaN fallback. `netmux.cfg` hash-identical before/after (fills never saved).
 - Scratch removed (both HARs, cfg backup, build script). No orphaned processes: QA servers stopped by exact PID (7588, 22368, 88928).
 
+### Cycle 29m-continuation (2026-12-20 ~22:00, prior-cycle backlog commit)
+- Clock check: 21:59 local at continuation; previous push 21:57. Advanced the oldest unprocessed Tier 1/2 item: the pre-existing dirty tree (Dec 13–16 prior-cycle work, verified but never committed).
+- Reviewed every diff before staging: CTest self-check wiring (`CMakeLists.txt` + both scripts' `--self-check` + `WIRE_FIX_SPEC.md` record), `DeltaMovement` deserialize mirror + round-trip test, version-string bumps (MEMORY/README/ROADMAP 0.1.114), `build.bat` comment encoding, TODO's caution-then-done record. Preserved as-found the `WebcamCapture.cpp` build exclusion — verified the class has zero symbol references outside its own .cpp and the link is clean without it.
+- Fresh verification this turn: `ctest` 3/3 green on the exact tree being committed. Staged explicitly (10 modified + spec + ~60 cycle logs, no binaries, no `netmux.cfg` churn). No code changes of my own this cycle.
+
 ### Pre-existing dirty tree (not mine, left for review)
 - Modified before this loop: CMakeLists.txt, MEMORY.md, README.md, ROADMAP.md, TODO.md, build.bat, src/PacketSerializer.cpp, tests/e2e_sync_test.py, tests/perf_test.py, tests/test_main.cpp, plus ~60 untracked fleet-cycle-entry files and tests/WIRE_FIX_SPEC.md. This loop's commit stages only its own fixes + docs; the rest is named here, not swept in.
 

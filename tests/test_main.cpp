@@ -2207,6 +2207,28 @@ void test_packet_serializer_validation() {
     assert(decodedPkt.payloadSize == (int32_t)std::strlen(sampleData));
     assert(std::memcmp(decodedPkt.payload, sampleData, decodedPkt.payloadSize) == 0);
 
+    // 7. DeltaMovement chunked-field round-trip (header-only; d1/d2 carry
+    // chunkIndex/totalChunks). Guards the Deserialize chunked case that
+    // mirrors the Serialize mapping.
+    Packet deltaPkt;
+    deltaPkt.senderId = 4242;
+    deltaPkt.groupId = 3;
+    deltaPkt.sequenceNumber = 77;
+    deltaPkt.type = NetMuxPacketType::DeltaMovement;
+    deltaPkt.x = 10;
+    deltaPkt.y = -20;
+    deltaPkt.chunkIndex = 7;
+    deltaPkt.totalChunks = 3;
+    assert(deltaPkt.IsHeaderOnly() == true);
+    std::vector<uint8_t> deltaBytes = PacketSerializer::Serialize(deltaPkt, true);
+    assert(deltaBytes.size() == PacketSerializer::HEADER_SIZE);
+    assert(PacketSerializer::ValidatePacket(deltaBytes.data(), deltaBytes.size()) == true);
+    Packet deltaDecoded;
+    size_t deltaConsumed = PacketSerializer::Deserialize(deltaBytes.data(), deltaBytes.size(), deltaDecoded);
+    assert(deltaConsumed == deltaBytes.size());
+    assert(deltaDecoded.chunkIndex == 7);
+    assert(deltaDecoded.totalChunks == 3);
+
     std::cout << "test_packet_serializer_validation passed!" << std::endl;
 }
 

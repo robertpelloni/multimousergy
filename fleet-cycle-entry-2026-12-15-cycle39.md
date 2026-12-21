@@ -1,0 +1,15 @@
+## Cycle entry 2026-12-15 cycle39 (steady-state -- paste into report.md tail in order)
+
+- Highest-value action this cycle: re-ran the full verification suite by run (escalated shell) and converted prior "as-recorded" greens to OBSERVED-green. No tree edits (deliberate): the 8-file uncommitted set (wire fix + CTest wiring + docs hygiene) is now validated as-is; no stacking. No commits made.
+- Observed this cycle (escalated shell, exit 0 throughout):
+  - `python tests/e2e_sync_test.py --self-check` -> "self-check OK: canonical header 48 bytes, type@24, 6 mapping classes verified", exit 0.
+  - `python tests/perf_test.py --self-check` -> "self-check OK: canonical header 48 bytes, type@24, 3 points verified", exit 0.
+  - `ctest --test-dir build` -> 3/3 green: CoreTests 2.53s, E2ESyncSelfCheck 0.31s, PerfSelfCheck 0.35s; "100% tests passed".
+  - `build/NetMuxTests.exe` -> tail shows test_collaborative_selection_overlap / test_ema_drift_filter / test_packet_serializer_validation passed, ends "All tests passed!".
+  - `build/NetMux.exe --help` -> "MultiMousergy v0.1.114-alpha - Cross-Network Multi-Cursor System" (version string correct, closes the --help UNVERIFIED item).
+- Git state observed: `## main...origin/main`; modified: CMakeLists.txt, MEMORY.md, README.md, ROADMAP.md, TODO.md, build.bat, tests/e2e_sync_test.py, tests/perf_test.py; untracked: tests/WIRE_FIX_SPEC.md + ~40 fleet staging files (FLEET_CYCLE_ENTRY / fleet-cycle-entry 12-13 through 12-15). Diff stat: 8 files, 266 insertions, 81 deletions (scripts account for most). Recent log head bb229ce (embedding batching docs) -- app commits untouched by this cycle.
+- Queue read via fleet search relay (report.md non-UTF-8 per the file reader; inspected via search including tail through cycle37/38 staged entries). No OWNER DIRECTIVES in this turn's prompt; none acted on. No pushes, deploys, sends, or credential actions taken.
+- Blocker update (scope narrowed, not cleared): default-sandbox `muse.powershell` still fails (`sandbox enforcement unavailable: windows_elevated setup_required`), but escalated shell (`require_escalated`) works for git reads, python self-checks, ctest, test binary, --help, and report appends. So verification is unblocked subject to per-command approval; unattended default-shell cycles remain blocked. Unblocks fully by: Robert/lane restoring default shell approval.
+- Remaining UNVERIFIED by run: live two-peer sync, telemetry HTTP 200s (dashboard `/` + `/metrics`). 69-test green claim is now OBSERVED green (NetMuxTests "All tests passed!" this cycle).
+- Cleanup candidate for human/lane (not acted on -- untracked files belong to the runner): ~40 `fleet-cycle-entry-*` / `FLEET_CYCLE_ENTRY_*` staging files in the workspace root. Deleting them is outside this lane's authority; leaving them in place.
+- Next cycle: telemetry 200s check + live two-peer sync if a second host exists; otherwise consider squashing the 8-file set into a reviewed commit only through the lane's gated process (no direct push).

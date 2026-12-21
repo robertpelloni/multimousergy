@@ -1,4 +1,4 @@
-# NetMux Memory - v0.1.113-alpha
+# NetMux Memory - v0.1.114-alpha
 
 ## Cross-Cutting Architecture: Pure Transport-Agnostic Cores (2026-12-08)
 

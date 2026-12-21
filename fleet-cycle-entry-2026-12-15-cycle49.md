@@ -1,0 +1,13 @@
+## Cycle entry 2026-12-15 cycle49 (steady-state, staged — paste into report.md tail in order)
+
+- Highest-value action executed: verification-only re-confirmation by direct read-back (no tree edits, no commits). Stacking new edits without a working shell to build/test them would compound unvalidated work, and every queued item needing no external gates is already done (README version, CMake dup, e2e/perf self-check wiring + wire-format fix). No pushes, deploys, sends, or credential actions taken.
+- Evidence re-observed this cycle (workspace direct reads, no shell):
+  - `VERSION.md:1` = `0.1.114-alpha`; `README.md:12` holds 0.1.114-alpha (version string consistent).
+  - `CMakeLists.txt:73` single `src/WebcamCapture.cpp` entry (duplicated line stays removed).
+  - `TODO.md:109-116` Next Steps: all items except Interception driver activation (needs admin + target machine) and cross-platform uinput/CGEvent stubs (needs Linux/macOS targets) are checked off; remaining gaps are external-gated.
+  - `tests/WIRE_FIX_SPEC.md:1` APPLIED record intact; `tests/e2e_sync_test.py:20` canonical `HEADER_FORMAT = "< Q I I d i i i i i i"` + `HEADER_SIZE = 48` assert present.
+  - `src/PacketSerializer.cpp:198` `DeltaMovement` in Deserialize chunked case present (mirrors Serialize).
+- Queue read via search (`report.md` non-UTF-8 per the file reader; inspected headers + cycle47/cycle48 tails with context) + workspace direct reads. No OWNER DIRECTIVES in this turn's prompt; none acted on.
+- Blocker (unchanged): default-sandbox `muse.powershell` fails (`sandbox enforcement unavailable: windows_elevated setup_required`; this cycle's probe never started), so no `git status/branch/log`, no build, no test run, no `--self-check`/`ctest` run this cycle; greens stand as-recorded from cycle47/48 escalated-shell runs (ctest 3/3, NetMuxTests "All tests passed!", `--help` v0.1.114-alpha), UNVERIFIED by this cycle. Direct `report.md` append impossible (outside workspace write roots + non-UTF-8 + no shell); staged here instead. Unblocks by: Robert/lane restoring default shell approval or continuing to authorize escalated shell.
+- Deliberately NOT done: no commit (needs owner/lane call on the 9 modified + WIRE_FIX_SPEC.md + docs notes per cycle47/48); staging-file cleanup (this file adds one more to the ~50-file pile — left for owner/lane call); live two-peer sync + telemetry (needs live targets).
+- Next cycle: with working shell, re-run `git status --short --branch`, both `--self-check` scripts, `ctest`, and `NetMuxTests.exe` tail to re-observe the green state; owner/lane commit + staging-cleanup calls still pending.

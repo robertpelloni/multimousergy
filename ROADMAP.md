@@ -64,7 +64,7 @@
 - [x] Integrated Video Chat: Synchronized webcam/audio streams.
 
 
-## Current Status (v0.1.113-alpha)
+## Current Status (v0.1.114-alpha)
 
 ### Fully Implemented & Verified
 - H.264 Hardware Encoder/Decoder (Media Foundation MFT, DXGI surface buffers, CodecAPI low-latency)

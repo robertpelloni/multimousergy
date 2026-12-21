@@ -195,6 +195,7 @@ size_t PacketSerializer::Deserialize(const uint8_t* buffer, size_t size, Packet&
     case NetMuxPacketType::VideoFrame:
     case NetMuxPacketType::ICECandidate:
     case NetMuxPacketType::WhiteboardStroke:
+    case NetMuxPacketType::DeltaMovement: // mirrors Serialize chunked mapping
         outPkt.chunkIndex = d1;
         outPkt.totalChunks = d2;
         break;

@@ -3,7 +3,25 @@
   v0.1.114-alpha). No regressions from the recent ChunkedReassembler
   consolidation. Next baseline slice candidates: wire the Python e2e/perf
   scripts (tests/e2e_sync_test.py, perf_test.py) into CTest so the health
-  check covers them automatically.
+  check covers them automatically. CAUTION (verified 2026-12-13 by reading
+  both scripts): they are fire-and-forget UDP senders with no asserts and
+  no socket reads — exit 0 even with no server listening. Do NOT add them
+  to CTest as-is (vacuous green); give them a listen-and-assert or offline
+  self-check mode first, then wire that mode into CTest.
+  DONE (2026-12-13, uncommitted): both scripts gained an offline
+  `--self-check` mode (packet-layout pack/unpack round-trip asserts, no
+  sockets, non-zero exit on failure; default live-send behavior unchanged)
+  wired into CTest as E2ESyncSelfCheck + PerfSelfCheck behind a
+  `find_package(Python3 ... QUIET)` guard. VERIFIED 2026-12-14: ctest 3/3
+  green (CoreTests + E2ESyncSelfCheck + PerfSelfCheck) after cmake reconfigure.
+  Wire-format fix applied same cycle: both scripts now use the canonical
+  48-byte header (`< Q I I d i i i i i i`, type@24) + payloadSize + cap-4096
+  contract with SyncCheck=17 / SelectionUpdate=18 (see tests/WIRE_FIX_SPEC.md).
+  Follow-up 2026-12-15 (cycle41, per report): Wheel self-check vector made
+  canonical (`pack_full` + empty payload; Wheel is non-header-only) and
+  `src/PacketSerializer.cpp:198` `Deserialize` chunked case gains
+  `DeltaMovement` (mirrors `Serialize`; live traffic unaffected); re-validated
+  same cycle (both `--self-check` OK, `ctest` 3/3, `NetMuxTests` all passed).
 
 # TODO.md
 
@@ -37,7 +55,7 @@
  - [x] Implement Delta Compression and Dynamic Driver Loading.
  - [x] Implement ComputeFileSHA256 streaming file hash (v0.1.91-alpha).
  - [x] Fix H.264 MFT linker errors (wmcodecdspuuid.lib).
- - [x] H.264 encoder/decoder MFT fully implemented (verified v0.1.92-alpha � MFT init, DXGI surface buffers, CodecAPI low-latency, ProcessInput/Output).
+ - [x] H.264 encoder/decoder MFT fully implemented (verified v0.1.92-alpha — MFT init, DXGI surface buffers, CodecAPI low-latency, ProcessInput/Output).
  - [x] Consolidated CalculateHash to use ComputeFileSHA256 (v0.1.92-alpha).
  - [x] IMFMediaSource webcam capture enumerators fully implemented (MFEnumDeviceSources, friendly name + symbolic link extraction).
  - [x] ~~Integrate real libwebrtc (replace mock stubs)~~ — RESOLVED v0.1.95-alpha as a phantom: webrtc_mock.hpp was 100% unused (0 refs); archived to archive/dead-scaffolding/. NetMux uses a self-contained pipeline (H.264 MFT + SDP/ICE + spatial audio + UDP/TCP transport) instead of Google's ~200MB libwebrtc binary.
