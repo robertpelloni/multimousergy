@@ -1,3 +1,13 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-restored, checks green, route matrix live)
+
+## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)
+- VERIFIED live this pass: `cmake --build build --config Release` clean (ninja no-work-to-do) + `ctest --test-dir build` 3/3 green (CoreTests + E2ESyncSelfCheck + PerfSelfCheck) + `NetMux.exe --help` holds v0.1.114-alpha. `git fetch/pull` clean (main in sync with origin/main); no submodules.
+- VERIFIED live route matrix against file-logged backend (own PIDs, TEMP logs, reaped clean, no orphan, both ports refused after): `/` 200 3755B + `/api/status` 200 valid JSON (peers [], strokes 0, clip 0/50, commands 4) + `/metrics` 200 1281B + `/favicon.ico` 204 0B + unknown `/qa-audit-nonexistent` 404. First backend attempt refused (overlay/D3D11 init slow in this session); retry with longer wait came up in ~3s.
+- VERIFIED in automation browser: dashboard `/` renders (Live Telemetry + Peers 0 + Transfers 0); `ui/index.html` renders full single-surface (config inputs + all buttons). Control clicks NOT verified: `@ref` selectors were swallowed by the PS1 shim (PowerShell `@` quoting) and the context jumped to an unrelated user tab — halted browser automation there to protect user tabs, nothing closed/posted. Refs must be quoted ('@e105') and the browser must be confirmed isolated before any retry.
+- VERIFIED read-only: Edge CDP `:9222/json/list` 200 OK via web_fetch (164KB tab list, truncated — Muse tab presence UNKNOWN this pass, nothing posted, no tabs opened/closed per standing rule: Robert decides; multi-model debate skipped, external sends need his word).
+- REPORTED secrets sweep: high-risk patterns match policy text only (BUILDER-PROMPT.md + CHANGELOG.md) — 0 real secrets, no values copied. Tiers: Tier 1 core steady; Tier 2 external gates only (Interception install, uinput/CGEvent, WASAPI, feed host URL); Tier 3 warm via IDEAS.md.
+- Next: commit + push this HANDOFF (checks green, directive authorizes); control-click retry (quoted refs, isolated browser) + Muse.ai sweep + Electron smoke stay optional pending Robert.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m Edge QA leg, verified live)
 
 ## Loop 2026-12-22 — mobile viewport leg (VERIFIED live, no code changed)
