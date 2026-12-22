@@ -134,3 +134,24 @@
 ## Single-surface UI check 2026-12-21 (file-tools only) — REPORTED
 - [x] All 15 buttons map onclick to defined functions (saveActiveConfig/quitApplication/setMode/toggleEngine/sendCmd/clearMinimap/clearLogs) with title tooltips. All inputs carry titles + handlers (updateBoundaryVisual/updatePeerColorFromPicker/updateSelColorFromPicker/setupWhiteboardDraw). No dead controls.
 - [x] All sendCmd strings map to framework handlers (RECORD/TRANSFER/DRAGSTART/DRAGMOVE/DRAGCANCEL/WBPOINT/WBEND/WBCLEAR direct; HELP/CLEARHISTORY via palette fallback; unknown prints diagnostic). No silent no-ops. No source edits needed.
+
+## File audit 2026-12-22 (shell-down + Edge read-only) — REPORTED, not runtime-proven
+- [x] VISION gap extraction: 11 pillars + 6 invariants map to present files (DriverInterface HID, ViGEm/Interception, D3D11/DXGI, PerformWarpClickRestore, groupId isolation, SyncModule 0..65535, evdev/uinput/X11/CGEvent stubs, ClipboardHistory/FileTransfer/DragDrop, SpatialViewport, WebRTCManager H264/SDP/ICE + VoiceOverlay, TelemetryServer, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin contract). No new P0/P1 gaps; no code changed.
+- [x] Edge CDP :9222 read-only VERIFIED (200 OK, Muse tab present untouched, nothing posted per standing rule). Telemetry 127.0.0.1:8377 refused (backend not running, cannot start without shell — REPORTED not a defect). Secrets sweep 0 matches (~1431 files, bounded).
+- [ ] UNKNOWN/BLOCKED (shell setup_required, no retry): git/submodule sync, cmake build, ctest, live Edge route crawl, telemetry probes, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+
+## Loop 2026-12-22 /loop 29m (file-tools only) — REPORTED, not runtime-proven
+- [x] VISION gap extraction: 11 pillars + 6 invariants re-mapped (DriverInterface HID, ViGEm/Interception, D3D11/DXGI, PerformWarpClickRestore, groupId isolation, SyncModule 0..65535, evdev/uinput/X11/CGEvent stubs, ClipboardHistory/FileTransfer/DragDrop, SpatialViewport, WebRTCManager H264/SDP/ICE + VoiceOverlay, TelemetryServer, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin contract). VERSION.md holds 0.1.114-alpha. Single-surface intact (whiteboardDrawMode:678, WBPOINT:1062/1066, valClipboard/valWhiteboard). No new P0/P1 gaps; no code changed.
+- [x] Edge CDP :9222 read-only VERIFIED (200 OK via web_fetch, Muse tab Chat — Bobbi id C77D49B4 present untouched, nothing posted per standing rule, no tabs opened/closed). Telemetry 127.0.0.1:8377 refused os 10061 (backend not running, cannot start without shell — REPORTED not a defect). Secrets sweep 0 matches across 2579 files (bounded max_elapsed, partial coverage). No values copied.
+- [ ] UNKNOWN/BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry): git/submodule sync, cmake build, ctest, live Edge route crawl, telemetry probes, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+
+## Loop 2026-12-22 /loop 29m (workflow-fallback, file-tools only) — REPORTED, no code changed
+- [x] Workflow portfolio-loop-29m launched; all 6 children failed generated_child_runtime_error (windows_elevated setup_required). Parent fell back to file tools; HANDOFF already carries the fallback entry.
+- [x] VISION gap extraction: 11 pillars + 6 invariants still map to present files; VERSION.md 0.1.114-alpha single-source; ui/index.html single-surface intact (whiteboardDrawMode:678 + WBPOINT:1062/1066 + valClipboard:739 + valWhiteboard:743). No new P0/P1 gaps; no code changed.
+- [x] Edge CDP :9222 read-only VERIFIED (200 OK via web_fetch; Chat — Bobbi id C77D49B4 present untouched, nothing posted per standing rule). Telemetry 127.0.0.1:8377 refused os 10061 (backend not running — REPORTED, not a defect). Secrets sweep 0 matches across 2799 files (bounded max_elapsed). No values copied.
+- [ ] BLOCKED (shell sandbox unavailable, no retry): git sync, cmake build, ctest, live Edge crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+
+## Loop 2026-12-22 continued gap/parity sync (file-tools only) — REPORTED, no code changed
+- [x] Parity: ui/index.html single-surface intact (End Stroke:676 + whiteboardDrawMode:678 + valClipboard:739 + valWhiteboard:743 + WBPOINT:1062/1066 + WBEND-send:1071 + sendCmd:1130 + telemetry handlers:1255-1261). Seam: GetTelemetryJSON:469 + comma:508-509 + strokes:515 + QUIT:1087-1092 + stopNetMuxGracefully:85/94. No dead controls by reads.
+- [x] Edge CDP :9222 VERIFIED read-only (200 OK, Chat — Bobbi untouched, nothing posted). Secrets REPORTED clean (0 matches / 1410 files, bounded). No commits/pushes/deploys/sends.
+- [ ] UNKNOWN/BLOCKED: git sync, build, ctest, live crawl, telemetry probe, Muse.ai sweep, Electron smoke (shell setup_required).

@@ -1,3 +1,86 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell restored, checks green)
+
+## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)
+- VERIFIED live this pass: `cmake --build build --config Release` clean (ninja no-work-to-do, exit 0) + `ctest --test-dir build` 3/3 green (CoreTests 4.36s + E2ESyncSelfCheck + PerfSelfCheck) + `node --check` clean (main.js + preload.js) + `NetMux.exe --help` holds v0.1.114-alpha.
+- VERIFIED live telemetry (file-logged backend, PID-owned, reaped clean, no orphan, both ports refused after): `/` 200 (3755B), `/metrics` 200 (1281B), `/favicon.ico` 204 (0B), unknown path 404, `/api/status` 200 valid JSON (`clipboardHistory` 0/50, `whiteboard.strokes` 0, `commands.count` 4).
+- VERIFIED read-only: Edge CDP `:9222/json/list` 200 OK; Muse tab present (Chat — Bobbi, untouched, nothing posted — multi-model debate skipped per standing rule); no tabs opened/closed. Secrets sweep REPORTED clean (0 matches across 1577 files, bounded).
+- Stroke roundtrip over redirected-stdin file hung (no exit; shell session terminated, backend never started on 5556, no orphan, ports refused) — NOT run to completion this pass; prior verified roundtrip (strokes 0 -> 1) stands. No code changed.
+- Next: commit + push HANDOFF/ROADMAP/TODO (checks green, directive authorizes); Electron smoke + Muse.ai sweep stay optional pending Robert.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m continued, file-tools only, no build/push)
+
+## Loop 2026-12-22 continued — gap/parity sync (file-tools only, REPORTED, no code changed)
+- REPORTED parity: single-surface ui/index.html intact (End Stroke:676 + whiteboardDrawMode:678 + valClipboard:739 + valWhiteboard:743 + WBPOINT:1062/1066 + WBEND-send:1071 + sendCmd:1130 + electronAPI guards:763/933/969 + telemetry handlers:1255-1261). No dead controls found by reads; no edits needed.
+- REPORTED seam: NetMuxFramework.cpp GetTelemetryJSON:469 + clipboard comma:508-509 + whiteboard strokes:515 + telemetry start:174 + QUIT stdin:1087-1092; ui/main.js stopNetMuxGracefully:85/94 + restart:228-231. Comma + counts + QUIT path hold by read-back.
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, id C77D49B413F3215864274AF14F43EDBA, https://muse.ai/thread/841f6c0d-2015-4b6a-8c8f-d60831b05252), untouched, nothing posted; no tabs opened/closed. Secrets sweep REPORTED clean (0 matches across 1410 files, bounded max_elapsed, partial coverage). No values copied.
+- UNKNOWN/BLOCKED (shell windows_elevated setup_required, no retry): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke, telemetry probe (backend not running). No commits/pushes/deploys/sends (checks could not run + standing rules: Robert decides).
+- Next: restore shell users, then live QA (git sync, build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell-down + Edge read-only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (REPORTED, no code changed)
+- REPORTED via file tools: VISION 11 pillars + 6 invariants map to present files; VERSION.md holds 0.1.114-alpha; ui/index.html single-surface intact (whiteboardDrawMode:678 + WBPOINT:1062/1066 via targeted search; full 0.1.114 string search timed out, VERSION.md read is source of truth).
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, id C77D49B413F3215864274AF14F43EDBA, untouched, nothing posted — multi-model debate skipped per standing rule: Robert decides; external sends need his word). No tabs opened/closed.
+- VERIFIED: telemetry 127.0.0.1:8377/api/status refused os 10061 (backend not running, cannot start without shell — REPORTED, not a defect).
+- REPORTED secrets sweep: high-risk patterns 0 matches across 385 searched files (bounded max_elapsed, partial coverage). No values copied. No .gitmodules file matches in tree (no submodules to sync).
+- BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell-down + Edge read-only, workflow-fallback, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (workflow child sandbox failed, parent file-tools fallback, REPORTED)
+- Workflow portfolio-loop-29m launched but all 6 children failed generated_child_runtime_error (windows_elevated setup_required); synthesis correctly refused to invent tiers. Parent fell back to file-tools only; no code changed.
+- REPORTED via file tools: VISION 11 pillars + 6 invariants still map to present files; VERSION.md holds 0.1.114-alpha single-source; ui/index.html single-surface intact (whiteboardDrawMode:678 + WBPOINT:1062/1066 + valClipboard:739 + valWhiteboard:743).
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, id C77D49B4, url https://muse.ai/thread/841f6c0d..., untouched, nothing posted — multi-model debate skipped per standing rule: Robert decides; external sends need his word). No tabs opened/closed.
+- VERIFIED: telemetry 127.0.0.1:8377/api/status refused os 10061 (backend not running, cannot start without shell — REPORTED, not a defect).
+- REPORTED secrets sweep: high-risk patterns 0 matches across 2799 searched files (bounded max_elapsed). No values copied. No new P0/P1 gaps.
+- BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry): git sync, cmake build, ctest, live Edge crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell-down + Edge read-only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (REPORTED, no code changed)
+- REPORTED via file tools (not runtime-proven): VISION 11 pillars + 6 invariants re-mapped — DriverInterface HID stub fallback, ViGEm/Interception vendoring, D3D11/OverlayEngine + DXGI, PerformWarpClickRestore, groupId isolation, SyncModule 0..65535, evdev/uinput + X11 + CGEvent stubs, ClipboardHistory/FileTransfer/DragDrop, SpatialViewport, WebRTCManager H264/SDP/ICE + VoiceOverlay, TelemetryServer dashboard, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin + stopNetMuxGracefully, VERSION single-source. Single-surface ui/index.html intact (whiteboardDrawMode:678 + WBPOINT:1062/1066 + valClipboard:739 + valWhiteboard:743). GetTelemetryJSON comma holds (NetMuxFramework.cpp:508-509 + strokes 515). No new P0/P1 gaps; no code changed.
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, id C77D49B4, untouched, nothing posted — consensus skipped per standing rule: Robert decides; external sends need his word). No tabs opened/closed.
+- VERIFIED: telemetry 127.0.0.1:8377/api/status refused (os 10061, backend not running, cannot start without shell — REPORTED, not a defect).
+- REPORTED secrets sweep: high-risk patterns 0 matches across 839 searched files (bounded max_elapsed, partial coverage). No values copied. No .gitmodules matches (no submodules to sync). HEAD -> refs/heads/main (fetch state unknown, shell down).
+- BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry per tool guidance): git fetch/pull/push, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell-down + Edge read-only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (file-tools + Edge read-only, REPORTED)
+- REPORTED via file tools (not runtime-proven): VISION 11 pillars + 6 invariants map to present files (SyncModule normalized space, PerformWarpClickRestore, groupId isolation, DriverInterface HID stub fallback, D3D11/SpatialViewport, WebRTCManager H264/SDP/ICE + spatial audio, ClipboardHistory/chunking, Whiteboard/WhiteboardSync, TelemetryServer, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin + stopNetMuxGracefully, VERSION single-source CMake READ + CONFIGURE_DEPENDS + NETMUX_VERSION). Single-surface ui/index.html intact (End Stroke:676 + whiteboardDrawMode:678 + valClipboard:739 + valWhiteboard:743 + setupWhiteboardDraw:760/1043). No new P0/P1 gaps; no code changed.
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch (21779B); tab inventory truncated in fetch view so Muse presence is UNKNOWN this pass — nothing posted, no tabs opened/closed (standing rule: Robert decides; external sends need his word).
+- VERIFIED: telemetry 127.0.0.1:8377/api/status actively refused (os 10061, backend not running, cannot start without shell — REPORTED, not a defect).
+- REPORTED secrets sweep: high-risk patterns 0 matches across 1270 searched files (bounded max_elapsed, partial coverage). No values copied.
+- BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry per tool guidance): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
+## Loop 2026-12-22 — /loop 29m gap-extraction pass (file-tools only)
+- REPORTED via file tools (not runtime-proven): VISION 11 pillars map to present code — (1) True Independence via DriverInterface virtual HID stub fallback, (2) Hardware-Level Injection via ViGEmBus/Interception SDK vendoring + dynamic LoadLibrary fallback, (3) Seamless Experience via D3D11Overlay/OverlayEngine + DeltaMovement, (4) Multiplexing via NetMuxFramework PerformWarpClickRestore path, (5) Secure Isolation via groupId/groupName + GetGroupPeers/SendPacketToGroup, (6) Hardware-Accelerated Rendering via D3D11 + DXGI DesktopDuplication, (7) Unified Clock via SyncModule UpdateDrift/smoothedDrift + SyncGuard, (8) Multi-Platform via evdev/uinput stubs + X11 + macOS CGEvent/CoreGraphics stubs, (9) High-Capacity Collaboration via ClipboardHistory chunking + FileTransferEngine SHA-256 + DragDropSession/Transfer, (10) Spatial Viewport via SpatialViewport + SpatialAnchor + boundary visualizer, (11) Integrated Media via WebRTCManager H264 MFT + SDP/ICE + spatial audio + VoiceOverlay/AudioRingBuffer cores.
+- REPORTED invariants (file reads): normalized 0..65535 shared space (SyncModule), pure transport-agnostic cores + thin adapters, length-prefixed bounds-checked wire formats (DeltaPatcher.cpp:108 Serialize/Deserialize, WhiteboardSync/UpdateManifest/PacketSerializer), verify-before-commit batch rollback (UpdateInstaller ApplyToMap/ApplyToDisk), command/telemetry seam (GetTelemetryJSON NetMuxFramework.cpp:469 + TelemetryServer :174 start + QUIT/EXIT/STOP stdin NetMuxFramework.cpp:1092 + ui/main.js stopNetMuxGracefully:94). Single-surface ui/index.html intact (WBPOINT:1062/1066 + WBEND-send:1071 + whiteboardDrawMode:678 + End Stroke:676 + valClipboard:739 + valWhiteboard:743). No new P0/P1 gaps; no code changed.
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, https://muse.ai/, id C77D49B4, untouched, nothing posted — consensus skipped per standing rule: Robert decides). No tabs opened/closed.
+- REPORTED secrets sweep: high-risk patterns (ghp_/gho_/BEGIN PRIVATE/sk-live/AKIA/xoxb-) 0 matches across 1431 searched files (bounded traversal, REPORTED partial). No values copied. No .gitmodules matches (no submodules to sync).
+- UNKNOWN/BLOCKED (shell setup_required, no retry): git sync, cmake build, ctest 3/3, live Edge route crawl, telemetry probes (127.0.0.1:8377/api/status refused os 10061 — backend not running, cannot start without shell, REPORTED not a defect), Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture + overlay rendering, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, build, ctest, Edge crawl, telemetry probes) and gated commit/push can run.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, shell-down file-tools only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (REPORTED, no code changed)
+- REPORTED via file tools (not runtime-proven): VISION 11 pillars + 6 invariants map to present files (SyncModule 0..65535 normalized space, PerformWarpClickRestore, groupId isolation, DriverInterface HID stub fallback, D3D11/SpatialViewport, WebRTCManager H264/SDP/ICE + spatial audio, ClipboardHistory/chunking, Whiteboard/WhiteboardSync, TelemetryServer /api/status + /metrics, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin NetMuxFramework.cpp:1087-1092 + ui/main.js stopNetMuxGracefully, VERSION single-source CMake READ + CONFIGURE_DEPENDS + NETMUX_VERSION). Single-surface ui/index.html intact (HELP/RECORD/CLEARHISTORY/WBCLEAR/WBEND/DRAGCANCEL + whiteboardDrawMode:678 + WBPOINT:1062/1066 + WBEND-send:1071 + valClipboard:739 + valWhiteboard:743, QUIT path intact, GetTelemetryJSON NetMuxFramework.cpp:469 + telemetry start :174). No new P0/P1 gaps; no code changed.
+- Secrets sweep: high-risk patterns (ghp_/gho_/BEGIN PRIVATE/sk-live/AKIA/xoxb-) 0 matches across 655 searched files (bounded max_elapsed, partial coverage — REPORTED not exhaustive). No values copied. No .gitmodules matches in tree (no submodules to sync).
+- Shell: muse.powershell unavailable (windows_elevated setup_required, environment failure, no retry per tool guidance). No git fetch/pull/push, cmake build, ctest, or local backend start attempted; no commits/pushes (checks could not run + standing git rule).
+- Edge CDP :9222 read-only via web_fetch 200 OK (~21KB list): Muse tab present (title Muse, https://muse.ai/, id C77D49B4, untouched, nothing posted — consensus debate skipped per standing rule: Robert decides; outranks prompt). No tabs opened/closed.
+- Telemetry 127.0.0.1:8377/api/status refused (os 10061, backend not running, cannot start without shell — REPORTED, not a defect).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, Edge CDP E2E audit VERIFIED)
 
 ## Loop 2026-12-22 — exhaustive Edge CDP E2E leg (VERIFIED live, no code changed)
@@ -735,3 +818,14 @@ Builds appeared to "hang" (timeout, empty output, binary not regenerated). Two d
   activation (external: `install-interception.exe`, admin + reboot).
 - Wire remaining models (Whiteboard, CommandPalette, DragDropSession/Transfer) into the UI/event loop.
 - Cross-platform drivers: uinput (Linux) / CGEvent (macOS) are stubbed.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, file-tools only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m autonomous pass (REPORTED, no code changed)
+- REPORTED via file tools (not runtime-proven): VISION 11 pillars + 6 invariants re-mapped — DriverInterface HID stub fallback, ViGEm/Interception vendoring, D3D11/OverlayEngine + DXGI, PerformWarpClickRestore, groupId isolation, SyncModule 0..65535, evdev/uinput + X11 + CGEvent stubs, ClipboardHistory/FileTransfer/DragDrop, SpatialViewport, WebRTCManager H264/SDP/ICE + VoiceOverlay, TelemetryServer dashboard, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin + GetTelemetryJSON seam. Single-surface ui/index.html intact (whiteboardDrawMode:678 + WBPOINT:1062/1066 + valClipboard/valWhiteboard, QUIT path intact, VERSION single-source). No new P0/P1 gaps; no code changed.
+- VERIFIED live (read-only): Edge CDP :9222/json/list 200 OK via web_fetch; Muse tab present (Chat — Bobbi, id C77D49B4, untouched, nothing posted — consensus skipped per standing rule: Robert decides). No tabs opened/closed.
+- VERIFIED: telemetry 127.0.0.1:8377/api/status refused (os 10061, backend not running, cannot start without shell — REPORTED, not a defect).
+- REPORTED secrets sweep: high-risk patterns 0 matches across 2579 searched files (bounded max_elapsed, partial coverage). No values copied. No .gitmodules matches (no submodules to sync).
+- BLOCKED (shell sandbox unavailable windows_elevated setup_required, no retry): git sync, cmake build, ctest, live Edge route crawl, Muse.ai sweep, Electron smoke. No commits/pushes (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only, no build cycles.
+- Next: restore shell sandbox users, then live QA (git sync, cmake build, ctest 3/3, Edge crawl, telemetry probes) and gated commit/push can run.
