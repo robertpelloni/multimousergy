@@ -1,3 +1,11 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, P1 shutdown stall FIXED + verified)
+
+## Loop 2026-12-22 — P1 QUIT-stall fix (VERIFIED: ctest 3/3, 8/8 traffic exits 0, CDP audit exit 0)
+- ROOT-CAUSED (was misread as a hang; 45s-probe proved exits always complete, 0-28s GPU teardown tail): three compounding defects. (1) `TelemetryServer::Stop()` never tracked in-flight clients, bare `closesocket` to wake accept — now shutdown+close listen + all tracked clients under lock, then join. (2) `NetMuxFramework::Shutdown()` was a silent no-op on the QUIT path (`m_running` already false) so teardown fell to exit-time destructor order — now one-shot via `m_shutdownDone`, main thread tears down telemetry -> input -> driver -> capture -> webrtc -> overlay -> network exactly once. (3) GPU lifetime violations: DXGI duplication released before its retained last-acquired frame (new explicit frame-first `DesktopCapture::Shutdown()`), and H.264 MFTs released unflushed after their D3D device died (both encoder/decoder now EOS + bounded drain + flush; `m_webrtc.Shutdown()` before overlay teardown).
+- VERIFIED on final binary: `ctest` 3/3; 8/8 QUIT-under-traffic exits 0 (worst 19s); 6/6 no-traffic exits 0; full Edge CDP audit (5/5 routes, zero unexpected console errors, mobile/desktop/scroll, ui 15 buttons) with graceful QUIT exit 0. No `NetMux` orphan. `user_tabs_untouched:False` this pass is user-side churn (their dev tabs changed mid-audit: LiquidGov/Assistant gone, Autositcom opened); harness created/closed only its own tab by id — no :8377/file:// tab remains, Muse.ai tab untouched, nothing posted.
+- NOTE: 15s probe fuse mislabeled slow exits as HUNG (3/6 "hang" run was slow exits). Exit tail 0-28s is driver-side teardown latency, correct but slow; UX follow-up only.
+- Next: commit 8 src files + CHANGELOG/HANDOFF (checks green, directive authorizes).
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, Edge CDP E2E leg, favicon fix shipped)
 
 ## Loop 2026-12-22 — Edge CDP E2E leg (VERIFIED live, fix + tests green)

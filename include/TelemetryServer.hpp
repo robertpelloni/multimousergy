@@ -12,6 +12,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <set>
 
 /**
  * TelemetryServer - Lightweight HTTP server exposing live telemetry JSON.
@@ -57,6 +58,12 @@ private:
     SOCKET m_listenSocket;
     std::thread m_acceptThread;
     std::atomic<bool> m_running;
+    // Sockets currently inside HandleClient. Stop() shuts them down so no
+    // in-flight handler can block teardown past its current recv(); the set
+    // is only ever touched briefly under m_clientMutex (never during I/O),
+    // so Stop() may hold the lock while closing without deadlocking handlers.
+    std::mutex m_clientMutex;
+    std::set<SOCKET> m_clients;
     std::function<std::string()> m_provider;
     std::function<std::string()> m_metricsProvider;
     std::mutex m_providerMutex;

@@ -18,6 +18,22 @@ VideoDecoder::~VideoDecoder() {
 
 void VideoDecoder::Shutdown() {
 #ifdef _WIN32
+    if (m_decoder) {
+        // Same end-of-stream + flush discipline as the encoder: never drop a
+        // streaming MFT without flushing (see VideoEncoder::Shutdown).
+        // Bounded drain, best-effort, shutdown must not fail.
+        m_decoder->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+        for (int i = 0; i < 8; ++i) {
+            MFT_OUTPUT_DATA_BUFFER out = {0};
+            out.dwStreamID = 0;
+            DWORD status = 0;
+            HRESULT hr = m_decoder->ProcessOutput(0, 1, &out, &status);
+            if (out.pSample) out.pSample->Release();
+            if (out.pEvents) out.pEvents->Release();
+            if (hr != S_OK) break;
+        }
+        m_decoder->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+    }
     if (m_outputType) {
         m_outputType->Release();
         m_outputType = nullptr;

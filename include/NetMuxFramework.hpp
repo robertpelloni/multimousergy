@@ -22,6 +22,7 @@
 #include <map>
 #include <queue>
 #include <mutex>
+#include <atomic>
 
 class NetMuxFramework {
 public:
@@ -106,6 +107,13 @@ private:
 
     AppSettings m_settings;
     bool m_running;
+    // One-shot teardown: the QUIT/tray path sets m_running=false before the
+    // main thread reaches Shutdown(), which used to make Shutdown() a silent
+    // no-op and left the real teardown to destructor order at exit. The flag
+    // below makes the first Shutdown() call perform the ordered teardown
+    // (telemetry -> input -> driver -> overlay -> network) exactly once, in
+    // every exit path, with later calls (including the destructor) no-ops.
+    std::atomic<bool> m_shutdownDone{false};
     bool m_benchmarking = false;
     unsigned long long m_localId;
     unsigned int m_sequenceCounter = 0;

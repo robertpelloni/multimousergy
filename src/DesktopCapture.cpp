@@ -18,11 +18,8 @@ DesktopCapture::DesktopCapture() {
 }
 
 DesktopCapture::~DesktopCapture() {
+    Shutdown();
 #ifdef _WIN32
-    if (m_deskDupl) m_deskDupl->Release();
-    if (m_currentFrame) m_currentFrame->Release();
-    if (m_context) m_context->Release();
-    if (m_device) m_device->Release();
 #else
     if (m_currentImage) {
         XDestroyImage(m_currentImage);
@@ -32,6 +29,18 @@ DesktopCapture::~DesktopCapture() {
         XCloseDisplay(m_display);
         m_display = nullptr;
     }
+#endif
+}
+
+void DesktopCapture::Shutdown() {
+#ifdef _WIN32
+    // Frame first: m_currentFrame is the retained last-acquired texture, alive
+    // across iterations by design ("reuse previous frame"). It must die before
+    // the duplication it was acquired from, never after.
+    if (m_currentFrame) { m_currentFrame->Release(); m_currentFrame = nullptr; }
+    if (m_deskDupl) { m_deskDupl->Release(); m_deskDupl = nullptr; }
+    if (m_context) { m_context->Release(); m_context = nullptr; }
+    if (m_device) { m_device->Release(); m_device = nullptr; }
 #endif
 }
 

@@ -19,6 +19,23 @@ VideoEncoder::~VideoEncoder() {
 
 void VideoEncoder::Shutdown() {
 #ifdef _WIN32
+    if (m_encoder) {
+        // End-of-stream + flush before release: dropping a streaming H.264
+        // MFT without flushing can stall inside Release() (the driver waits on
+        // an in-flight GPU-backed sample). Best-effort: HRESULTs ignored,
+        // shutdown must not fail; the drain is bounded (8 outputs max).
+        m_encoder->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+        for (int i = 0; i < 8; ++i) {
+            MFT_OUTPUT_DATA_BUFFER out = {0};
+            out.dwStreamID = 0;
+            DWORD status = 0;
+            HRESULT hr = m_encoder->ProcessOutput(0, 1, &out, &status);
+            if (out.pSample) out.pSample->Release();
+            if (out.pEvents) out.pEvents->Release();
+            if (hr != S_OK) break;
+        }
+        m_encoder->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+    }
     if (m_outputType) {
         m_outputType->Release();
         m_outputType = nullptr;

@@ -24,6 +24,12 @@ public:
 #endif
     bool AcquireFrame();
     void ReleaseFrame();
+    // Ordered teardown: outstanding frame -> duplication -> context -> device.
+    // The destructor order matters (a frame acquired from the duplication must
+    // die before the duplication itself), so this runs explicitly from the
+    // framework shutdown path instead of relying on member destruction order.
+    // Idempotent: safe to call twice (destructor re-runs it as a no-op).
+    void Shutdown();
 
 #ifdef _WIN32
     ID3D11Texture2D* GetCurrentFrameTexture() { return m_currentFrame; }

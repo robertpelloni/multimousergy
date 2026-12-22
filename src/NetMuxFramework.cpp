@@ -518,7 +518,7 @@ std::string NetMuxFramework::GetTelemetryJSON() {
 }
 
 void NetMuxFramework::Shutdown() {
-    if (m_running) {
+    if (!m_shutdownDone.exchange(true)) {
         m_running = false;
 
         // Broadcast disconnect to peers
@@ -528,6 +528,15 @@ void NetMuxFramework::Shutdown() {
         m_telemetryServer.Stop();
         m_input.Shutdown();
         m_driver.Shutdown();
+        // Capture BEFORE WebRTC: the retained last-acquired DXGI frame must die
+        // before its duplication (see DesktopCapture::Shutdown), and both must
+        // go while the D3D11 device is still alive for the MFT flush below.
+        m_capture.Shutdown();
+        // WebRTC BEFORE overlay: the H.264 MFTs were created on the overlay's
+        // D3D11 device, and releasing them after the device is destroyed stalls
+        // intermittently in the driver. (Destructor order used to provide this
+        // for free; now that Shutdown() is the real teardown path, say it.)
+        m_webrtc.Shutdown();
         m_overlay.Shutdown();
         m_network.Shutdown();
     }

@@ -152,9 +152,23 @@ void TelemetryServer::SetMetricsProvider(std::function<std::string()> metricsPro
 void TelemetryServer::Stop() {
     if (!m_running) return;
     m_running = false;
-    if (m_listenSocket != INVALID_SOCKET) {
-        closesocket(m_listenSocket);
-        m_listenSocket = INVALID_SOCKET;
+    // Wake the accept loop deterministically: shutdown() unblocks a thread
+    // parked in accept() on Windows; closesocket alone is not guaranteed to.
+    // Then close every in-flight client socket so a handler stuck in recv()
+    // (browsers hold dashboard poll connections open) returns at once instead
+    // of riding out the 5s receive timeout during teardown.
+    {
+        std::lock_guard<std::mutex> lock(m_clientMutex);
+        if (m_listenSocket != INVALID_SOCKET) {
+            ::shutdown(m_listenSocket, SD_BOTH);
+            closesocket(m_listenSocket);
+            m_listenSocket = INVALID_SOCKET;
+        }
+        for (SOCKET s : m_clients) {
+            ::shutdown(s, SD_BOTH);
+            closesocket(s);
+        }
+        m_clients.clear();
     }
     if (m_acceptThread.joinable()) m_acceptThread.join();
     WSACleanup();
@@ -180,6 +194,11 @@ void TelemetryServer::HandleClient(SOCKET client) {
     // sockets that may sit idle, and a blocking recv() on one would wedge the
     // single-threaded accept loop for all later requests. 5s is generous for
     // loopback; anything slower is closed, never waited on.
+    // Registered so Stop() can force it home during teardown (see Stop()).
+    {
+        std::lock_guard<std::mutex> lock(m_clientMutex);
+        m_clients.insert(client);
+    }
     DWORD recvTimeoutMs = 5000;
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, (const char*)&recvTimeoutMs,
                sizeof(recvTimeoutMs));
@@ -203,6 +222,8 @@ void TelemetryServer::HandleClient(SOCKET client) {
         }
     }
     if (!headersComplete) {
+        std::lock_guard<std::mutex> lock(m_clientMutex);
+        m_clients.erase(client);
         closesocket(client);
         return;
     }
@@ -262,6 +283,10 @@ void TelemetryServer::HandleClient(SOCKET client) {
                         (int)(httpResponse.size() - sentTotal), 0);
         if (sent <= 0) break;
         sentTotal += (size_t)sent;
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_clientMutex);
+        m_clients.erase(client);
     }
     closesocket(client);
 }
