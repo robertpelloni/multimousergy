@@ -1,3 +1,10 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m pushed, favicon/404 re-verified)
+
+## Loop 2026-12-22 — /loop 29m push + favicon/404 leg (VERIFIED live, docs only, no code changed)
+- VERIFIED push: `e22c801` pushed `cf79ebd..e22c801` to `origin/main`, tree clean after. Checks behind it: build clean + ctest 3/3 + route matrix (per push-leg authorization).
+- VERIFIED live route extras vs own `--headless` backend (no stdin redirect, so no QUIT path this leg; Stop-Process by PID): `/api/status` 200 parses via ConvertFrom-Json (peers 0, strokes 0, clip 0/50) + `/favicon.ico` 204 + unknown `/qa-audit-nonexistent` 404. STILL_RUNNING flag at +2s was a handle-release race — follow-up `Get-Process` shows NO_NETMUX_PROC and :8377 refused. No orphan.
+- Edge CDP `:9222` 200 OK (21 targets, no Muse.ai tab — sweep skipped per standing rule). Secrets sweep clean (bounded). No new P0/P1 gaps; no code changed.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-restored, checks green, backend reaped, no push)
 
 ## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)

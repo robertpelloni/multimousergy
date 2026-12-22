@@ -1,3 +1,7 @@
+## [Unreleased] (push + favicon/404 leg, 2026-12-22 — verified live)
+### Verified
+- Route extras vs live `--headless` backend: `/api/status` 200 parses clean, `/favicon.ico` 204, unknown path 404; backend reaped by PID with no orphan and `:8377` refused after (the +2s STILL_RUNNING flag was a handle-release race). Push `cf79ebd..e22c801` to `origin/main` behind build-clean + ctest 3/3 + route matrix. No defects; no code changed.
+
 ## [Unreleased] (mobile viewport leg, 2026-12-22 — verified live)
 ### Verified
 - Mobile 390x844: dashboard renders, scroll passes, zero console/errors, network all-200/204 with zero failed (live `/api/status` polling observed), vitals ttfb 4ms / cls 0. No new defects; no code changed.
