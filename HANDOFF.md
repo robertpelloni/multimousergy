@@ -1,3 +1,13 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, Edge CDP E2E leg, favicon fix shipped)
+
+## Loop 2026-12-22 — Edge CDP E2E leg (VERIFIED live, fix + tests green)
+- VERIFIED: dedicated Edge audit tab via CDP (`/json/new` + WS `webSocketDebuggerUrl`, Page/Runtime/Log/Network enabled), all 5 routes `loadEventFired` (/, /index.html, /api/status 200 JSON, /metrics 200, unknown 404 intentional), zero exceptions/failed-loads/unexpected-4xx; mobile 390x844 + desktop + scroll clean; ui/index.html renders with 15 buttons, bridge undefined, no exceptions. Tab closed by id; user tabs untouched (id-set before/after).
+- FIXED (P2): `/favicon.ico` answered 404 console noise → added 204 branch in `TelemetryServer::HandleClient`; live `FAV:204 0B`; only remaining console error is the intentional probe. `ctest` 3/3 on fixed binary.
+- P1 flake (pre-existing, not the fix): post-traffic QUIT hung 1/6 runs (full teardown logged; kill reaps). Proof: traffic test never hits the new branch; pre-fix binary exits 0; fixed binary 2/2 clean repeats. Follow-up: join-with-timeout + close client sockets in `Stop()`.
+- BUILD LESSON (do not repeat): `cmd start /belownormal /wait cmake --build` masks failures (`$LASTEXITCODE` reads `start`'s launch status, not cmake's) — it silently skipped a rebuild AND a broken re-configure (missing vcvars env). Build only via `cmd /c 'call vcvars64.bat && cmake --build .'` and confirm the relink lines + fresh binary timestamp.
+- Muse.ai multi-model debate skipped per standing rule (Robert decides; external send needs checks + unanimous models). Secrets sweep clean.
+- Next: commit `src/TelemetryServer.cpp` + CHANGELOG/HANDOFF (checks green, directive authorizes); P1 exit-hang follow-up when scheduled.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, live-verified, checks green)
 
 ## Loop 2026-12-22 — /loop 29m autonomous pass (VERIFIED live, checks green)

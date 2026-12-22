@@ -234,6 +234,12 @@ void TelemetryServer::HandleClient(SOCKET client) {
     } else if (method == "GET" && (path == "/" || path == "/index.html")) {
         contentType = "text/html; charset=utf-8";
         response = DASHBOARD_HTML;
+    } else if (method == "GET" && path == "/favicon.ico") {
+        // Browsers fetch /favicon.ico unprompted on every dashboard load; a
+        // 404 body for it surfaces as a console error in DevTools while
+        // proving nothing. Answer 204 so the console stays clean.
+        status = "204 No Content";
+        response = "";
     } else {
         status = "404 Not Found";
         response = "Not Found";

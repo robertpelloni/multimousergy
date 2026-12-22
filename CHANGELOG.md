@@ -1,3 +1,14 @@
+## [Unreleased] (Edge CDP E2E audit, 2026-12-22 — verified live, committed)
+### Fixed
+- **Dashboard `/favicon.ico` 404 console noise** (P2, found live in Edge CDP audit): browsers fetch `/favicon.ico` unprompted on every dashboard load and the 404 body surfaced as a DevTools console error. `TelemetryServer` now answers `204 No Content` for `/favicon.ico`; verified live (`FAV:204`, 0 bytes) and the audit's only remaining console error is the intentional `/qa-audit-nonexistent` probe.
+### Verified live (Edge CDP `:9222` dedicated audit tab, attached Runtime/Log/Network/Page listeners)
+- Route matrix (all `Page.loadEventFired`, zero exceptions, zero failed loads, zero unexpected 4xx/5xx): `/` 200 "MultiMousergy Telemetry", `/index.html` 200, `/api/status` 200 valid JSON, `/metrics` 200, unknown path 404 (intentional probe — its console error is expected). Mobile viewport (390x844) + desktop + scroll exercised, no errors.
+- `ui/index.html` in plain Edge (no Electron bridge): title "MultiMousergy Unified Command Dashboard", 15 buttons present, `typeof window.electronAPI === "undefined"` with no exceptions — graceful-degrade holds outside Electron.
+- Audit tab created/closed by id; user tabs untouched (id-set comparison before/after). Backend QUIT teardown: all subsystems log shutdown; no `NetMux` orphan left.
+- `cmake --build` clean (direct, with vcvars env) + `ctest` 3/3 green on the fixed binary.
+### Known issue (P1, intermittent, pre-existing — NOT introduced by the favicon fix)
+- Post-traffic QUIT exit hung once in 6 runs (all subsystem Shutdown lines print; process needs a kill to reap). Proven flaky, not a regression: the traffic test's urllib requests never touch the new `/favicon.ico` branch, the pre-fix binary exits 0 under the same pattern, and the fixed binary exits 0 in 2/2 repeats plus 3/3 earlier QUIT runs. Follow-up: bound the exit path (join with timeout + close client sockets in `Stop()`).
+
 ## [Unreleased] (parity UI, 2026-12-21 — verified live 2026-12-22)
 ### Fixed
 - **Whiteboard backend had no draw path in the UI**: `WBPOINT`/`WBEND` existed in `NetMuxFramework` but the dashboard exposed only `WBCLEAR`; minimap canvas was render-only and `clipboardHistory`/`whiteboard.strokes` telemetry was never surfaced. `ui/index.html` now wires Draw-mode minimap drag to `WBPOINT`/`WBEND`, adds an End Stroke button, and surfaces Clipboard (`count/capacity`) + Whiteboard (`strokes`) counts from `GetTelemetryJSON`. Single surface preserved; no new page or mode.
