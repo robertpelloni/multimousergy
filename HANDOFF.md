@@ -1,3 +1,12 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m Edge QA leg, verified live)
+
+## Loop 2026-12-22 — Edge CDP QA leg (VERIFIED live, no code changed)
+- VERIFIED route matrix against file-logged backend (own PID 108252, TEMP log, reaped clean, no orphan, :8377 refused after): `/` 200 3755B, `/api/status` 200 valid JSON (strokes 0, clip 0/50), `/metrics` 200 1281B, `/favicon.ico` 204 0B (P2 fix holds), unknown `/qa-audit-nonexistent` 404 "Not Found" (exact-match routing holds).
+- VERIFIED in automation browser: dashboard `/` renders (Peers 0, Transfers 0) with zero console/errors; `ui/index.html` renders (Unified Command Dashboard, config inputs + buttons present) with zero errors; exercised Help + End Stroke + Clear Canvas clicks and Host-IP malformed/valid fill — all Done, zero errors after (graceful degrade without electronAPI holds).
+- Edge :9222 dedicated audit tab created/closed by id (94482196801874D72688A4BD52553CDE, "Target is closing"); tab count 126 -> 128 is user-side churn during audit, own tab removed; Muse.ai tab untouched, nothing posted (standing rule: Robert decides; external sends gated).
+- Mobile viewport NOT re-run this leg (desktop + file UI covered); no new P0/P1/P2 defects; no code changed.
+- Next: commit + push HANDOFF/CHANGELOG (checks green: build clean + ctest 3/3 + node clean from prior leg, directive authorizes); Muse.ai sweep + Electron smoke stay optional pending Robert.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-restored, checks green)
 
 ## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)

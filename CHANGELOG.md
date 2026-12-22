@@ -1,3 +1,7 @@
+## [Unreleased] (Edge QA leg, 2026-12-22 — verified live)
+### Verified
+- Route matrix vs live backend: `/` 200, `/api/status` 200 valid JSON, `/metrics` 200, `/favicon.ico` 204, unknown path 404. Dashboard + `ui/index.html` render with zero console/errors; Help/End-Stroke/Clear-Canvas + malformed/valid Host-IP inputs all pass with graceful degrade. Audit tab created/closed by id; backend reaped with no orphan. No new defects; no code changed.
+
 ## [Unreleased] (Edge CDP E2E audit, 2026-12-22 — verified live, committed)
 ### Fixed
 - **Dashboard `/favicon.ico` 404 console noise** (P2, found live in Edge CDP audit): browsers fetch `/favicon.ico` unprompted on every dashboard load and the 404 body surfaced as a DevTools console error. `TelemetryServer` now answers `204 No Content` for `/favicon.ico`; verified live (`FAV:204`, 0 bytes) and the audit's only remaining console error is the intentional `/qa-audit-nonexistent` probe.
