@@ -1,3 +1,7 @@
+## [Unreleased] (full E2E leg, 2026-12-22 — verified live)
+### Verified
+- Full stdin roundtrip with HTTP read-back: WBPOINTx2+WBEND -> strokes 0 -> 1, 2nd WBEND correctly reports no open stroke, garbage/empty lines tolerated, WBCLEAR -> 0, QUIT graceful exit 0 with no orphan. Full 5-route manifest + 404 green. Root-caused earlier 0-reads to main-loop init lag (~25s settle needed); not a defect. Browser-console layer not re-run (Edge :9222 went away mid-leg); Muse.ai sweep skipped (tab absent).
+
 ## [Unreleased] (push + favicon/404 leg, 2026-12-22 — verified live)
 ### Verified
 - Route extras vs live `--headless` backend: `/api/status` 200 parses clean, `/favicon.ico` 204, unknown path 404; backend reaped by PID with no orphan and `:8377` refused after (the +2s STILL_RUNNING flag was a handle-release race). Push `cf79ebd..e22c801` to `origin/main` behind build-clean + ctest 3/3 + route matrix. No defects; no code changed.

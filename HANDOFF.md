@@ -1,3 +1,11 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m full E2E: stroke read-back 0->1->0, graceful QUIT)
+
+## Loop 2026-12-22 — /loop 29m full-E2E leg (VERIFIED live, docs only, no code changed)
+- VERIFIED full stdin roundtrip with HTTP read-back (own PID 101488, redirected stdin, graceful QUIT exit 0): WBPOINTx2+WBEND -> log `stroke 1 (2 pts) broadcast` + `/api/status` strokes 0 -> 1; 2nd WBEND -> `no open stroke to end` (correct empty-input handling); empty+garbage lines -> alive, no crash; WBCLEAR -> 0; QUIT -> full teardown, exit 0, NO_NETMUX_PROC + :8377 refused. No orphan.
+- ROOT-CAUSED earlier 0-reads (not a defect): main-loop stdin drain lags telemetry by ~25s+ on this box (D3D11/DXGI init); polls inside the lag window read 0 while commands queue. Settle 25s post-PORT_UP before commanding. `canvas cleared (0 strokes)` is post-clear count (Clear() prints after) — expected.
+- VERIFIED full route manifest from source (TelemetryServer.cpp:244-258, 5 GET routes): `/` 3755B, `/index.html` 3755B, `/api/status` 200 valid JSON, `/metrics` 1281B, `/favicon.ico` 204, unknown 404. MCP/cloud calls N/A (local-only binary, no cloud surface).
+- BLOCKED browser-console layer: Edge :9222 answered the target list (21 targets, no Muse.ai tab) then went away mid-leg (`Unable to connect` on tab-create retry) — no audit tab opened, user tabs untouched. Control-click re-verification NOT re-run (no browser tool in this session); last verified zero-defect with no code changed since. Muse.ai sweep skipped (tab absent + standing rule).
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m pushed, favicon/404 re-verified)
 
 ## Loop 2026-12-22 — /loop 29m push + favicon/404 leg (VERIFIED live, docs only, no code changed)
