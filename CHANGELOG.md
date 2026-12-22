@@ -1,3 +1,7 @@
+## [Unreleased] (CDP audit leg, 2026-12-22 — verified live)
+### Verified
+- Dedicated Edge audit tab with WS-attached Runtime/Log/Network/Page listeners over `/` + `/api/status`: 153 CDP messages, 2 load events, zero exceptions/loadingFailed/errors, zero HTTP 4xx/5xx. QUIT teardown graceful; exit needed >25s (known 0-28s GPU tail, reaped clean, no orphan). No defects; no code changed.
+
 ## [Unreleased] (full E2E leg, 2026-12-22 — verified live)
 ### Verified
 - Full stdin roundtrip with HTTP read-back: WBPOINTx2+WBEND -> strokes 0 -> 1, 2nd WBEND correctly reports no open stroke, garbage/empty lines tolerated, WBCLEAR -> 0, QUIT graceful exit 0 with no orphan. Full 5-route manifest + 404 green. Root-caused earlier 0-reads to main-loop init lag (~25s settle needed); not a defect. Browser-console layer not re-run (Edge :9222 went away mid-leg); Muse.ai sweep skipped (tab absent).

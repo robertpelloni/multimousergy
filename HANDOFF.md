@@ -1,3 +1,10 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m CDP audit: 153 msgs, zero errors)
+
+## Loop 2026-12-22 — /loop 29m CDP-audit leg (VERIFIED live, docs only, no code changed)
+- VERIFIED in dedicated Edge audit tab (own id 60EFB71155BD05AB18EDAAC349AF7838, created/closed by id, user tabs untouched; fresh Edge profile, 8 system targets): WS-attached Runtime+Log+Network+Page listeners across Page.navigate to `/` and `/api/status` -> 153 CDP msgs, 2 loadEventFired, 0 exceptionThrown/loadingFailed/error-level entries, 0 HTTP 4xx/5xx. No console errors on either route.
+- Backend QUIT path: graceful teardown logged, process reaped (needed >25s fuse, gone by follow-up check) + :8377 refused, NO_NETMUX_PROC. Matches documented 0-28s GPU-teardown tail (CHANGELOG exit-latency note) — not a new defect, no fix attempted.
+- Muse.ai sweep skipped (tab absent all session + standing rule: Robert decides). Control-click layer NOT re-run (no browser driver in this session's toolset); last verified zero-defect with no code changed since. MCP/cloud N/A (local-only binary).
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m full E2E: stroke read-back 0->1->0, graceful QUIT)
 
 ## Loop 2026-12-22 — /loop 29m full-E2E leg (VERIFIED live, docs only, no code changed)
