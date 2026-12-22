@@ -1,5 +1,8 @@
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m Edge QA leg, verified live)
 
+## Loop 2026-12-22 — mobile viewport leg (VERIFIED live, no code changed)
+- VERIFIED mobile 390x844 on live backend (own PID 119844, reaped clean, no orphan): dashboard renders (Live Telemetry + Peers 0 + Transfers 0), scroll down/up Done, zero console/errors; network shows Document 200 + `/api/status` 200 polls + `/favicon.ico` 204 with zero failed; vitals ttfb 4ms, fcp/lcp 468ms, cls 0. Viewport restored to desktop after. No new defects.
+
 ## Loop 2026-12-22 — Edge CDP QA leg (VERIFIED live, no code changed)
 - VERIFIED route matrix against file-logged backend (own PID 108252, TEMP log, reaped clean, no orphan, :8377 refused after): `/` 200 3755B, `/api/status` 200 valid JSON (strokes 0, clip 0/50), `/metrics` 200 1281B, `/favicon.ico` 204 0B (P2 fix holds), unknown `/qa-audit-nonexistent` 404 "Not Found" (exact-match routing holds).
 - VERIFIED in automation browser: dashboard `/` renders (Peers 0, Transfers 0) with zero console/errors; `ui/index.html` renders (Unified Command Dashboard, config inputs + buttons present) with zero errors; exercised Help + End Stroke + Clear Canvas clicks and Host-IP malformed/valid fill — all Done, zero errors after (graceful degrade without electronAPI holds).

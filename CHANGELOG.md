@@ -1,3 +1,7 @@
+## [Unreleased] (mobile viewport leg, 2026-12-22 — verified live)
+### Verified
+- Mobile 390x844: dashboard renders, scroll passes, zero console/errors, network all-200/204 with zero failed (live `/api/status` polling observed), vitals ttfb 4ms / cls 0. No new defects; no code changed.
+
 ## [Unreleased] (Edge QA leg, 2026-12-22 — verified live)
 ### Verified
 - Route matrix vs live backend: `/` 200, `/api/status` 200 valid JSON, `/metrics` 200, `/favicon.ico` 204, unknown path 404. Dashboard + `ui/index.html` render with zero console/errors; Help/End-Stroke/Clear-Canvas + malformed/valid Host-IP inputs all pass with graceful degrade. Audit tab created/closed by id; backend reaped with no orphan. No new defects; no code changed.
