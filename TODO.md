@@ -125,3 +125,12 @@
 - [x] Build + ctest 3/3 green, node --check clean, --help version holds (0.1.114-alpha).
 - [x] Telemetry routes live via curl: /api/status 200 JSON, / 200, /metrics 200, unknown 404. Stroke roundtrip PASS (strokes 0 -> 1); QUIT teardown logged, no orphan.
 - [ ] Open (optional): Electron smoke, Muse.ai multi-model sweep (untouched per standing rule — Robert decides).
+
+## File audit 2026-12-21 loop (shell-down, file-tools only) — REPORTED, not runtime-proven
+- [x] VISION gap extraction: 11 pillars + 6 invariants map to present files (SyncModule normalized space, InputEngine PerformWarpClickRestore, groupId isolation, DriverInterface HID, D3D11/SpatialViewport, WebRTCManager H264/SDP/ICE, ClipboardHistory/chunking, Whiteboard/WhiteboardSync, TelemetryServer, DeltaPatcher length-prefix, UpdateInstaller verify-before-commit, QUIT-over-stdin contract). No new P0/P1 logic gaps; no code changed.
+- [x] Parity recheck: WBPOINT/WBEND draw path + End Stroke + clipboard/whiteboard counts intact in ui/index.html; GetTelemetryJSON count/capacity comma intact; QUIT path intact; VERSION single-source intact. Secrets sweep clean (0 matches, ~842 files).
+- [ ] BLOCKED (unknown, windows_elevated sandbox): git sync, cmake build, ctest, Edge CDP live crawl, Muse.ai sweep, web_fetch probes (approval-gated). No commits/pushes (checks could not run).
+
+## Single-surface UI check 2026-12-21 (file-tools only) — REPORTED
+- [x] All 15 buttons map onclick to defined functions (saveActiveConfig/quitApplication/setMode/toggleEngine/sendCmd/clearMinimap/clearLogs) with title tooltips. All inputs carry titles + handlers (updateBoundaryVisual/updatePeerColorFromPicker/updateSelColorFromPicker/setupWhiteboardDraw). No dead controls.
+- [x] All sendCmd strings map to framework handlers (RECORD/TRANSFER/DRAGSTART/DRAGMOVE/DRAGCANCEL/WBPOINT/WBEND/WBCLEAR direct; HELP/CLEARHISTORY via palette fallback; unknown prints diagnostic). No silent no-ops. No source edits needed.
