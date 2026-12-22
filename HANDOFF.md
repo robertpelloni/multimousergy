@@ -1,3 +1,13 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, verification-only, checks green)
+
+## Loop 2026-12-22 — /loop 29m verification pass (VERIFIED live, no code changed)
+- VERIFIED live this pass: `cmake --build` clean (exit 0, ninja no-work-to-do, direct `cmd /c` with vcvars so the exit code is cmake's own) + `ctest` 3/3 green (CoreTests 4.93s + E2ESyncSelfCheck + PerfSelfCheck) + `node --check` clean (main.js + preload.js) + `NetMux.exe --help` holds v0.1.114-alpha (VERSION single-source).
+- Telemetry route matrix live via curl: `/` 200 (3755B), `/api/status` 200 valid JSON (`clipboardHistory` 0/50 comma holds, `commands.count` 4), `/metrics` 200 (1281B), unknown path 404, `/favicon.ico` 204. Stroke roundtrip PASS (WBPOINT/WBPOINT/WBEND over redirected stdin, strokes 0 -> 1).
+- QUIT teardown: first run graceful EXIT 0 with ordered shutdown (telemetry -> input -> driver -> webrtc -> overlay -> tray) and no orphan. Second run's 60s wait timed out for a harness-side reason only: stdout was redirected to a pipe nobody drained, so telemetry spam wedged the backend (known lesson, re-confirmed) — after `ReadToEnd` drained it the backend finished QUIT shutdown on its own; no NetMux process remains and :8377 refuses (port free). NOT a product hang; no fix needed.
+- Edge CDP :9222 read-only: 33 tabs listed to temp file, Muse.ai tab present ("(1) Chat — Bobbi", untouched, nothing posted — multi-model debate skipped per standing rule: Robert decides; external sends need his word). No tabs opened/closed. Git: tree clean, main in sync with origin/main, no submodules, arch branch carries no unique commits vs main (nothing stranded), remote jules branches reference-only. Secrets sweep 0 matches across 1076 files.
+- Tiers: Tier 1 core verified live; Tier 2 done except external gates (Interception install, uinput/CGEvent, WASAPI capture, feed host URL + downloader, admin live service); Tier 3 warm via IDEAS.md only. No new P0/P1 gaps; no code changes (docs only).
+- Next: commit + push this HANDOFF entry (checks green, directive authorizes); then idle — Electron smoke + Muse.ai sweep stay optional pending Robert.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m, P1 shutdown stall FIXED + verified)
 
 ## Loop 2026-12-22 — P1 QUIT-stall fix (VERIFIED: ctest 3/3, 8/8 traffic exits 0, CDP audit exit 0)
