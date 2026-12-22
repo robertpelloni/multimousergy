@@ -1,3 +1,22 @@
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-restored, checks green, backend reaped, no push)
+
+## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)
+- VERIFIED live this pass: `cmake --build build --config Release` clean (ninja no-work-to-do) + `ctest --test-dir build` 3/3 green (CoreTests 51.75s + E2ESyncSelfCheck + PerfSelfCheck, 56.15s total) + `NetMux.exe --help` holds v0.1.114-alpha. `git fetch` clean (main in sync with origin/main); no submodules; tree has only this HANDOFF as modification.
+- VERIFIED live route matrix vs own `--headless` backend (own PID 60164, TEMP log, Stop-Process by PID, REAPED, :8377 refused after, no orphan): `/` 200 3755B + `/api/status` 200 valid JSON (peers [], strokes 0, clip 0/50, commands 4) + `/metrics` 200 1281B. Whiteboard stroke roundtrip NOT re-run this leg (matrix only); prior pass holds strokes 0 -> 1.
+- VERIFIED read-only: Edge CDP `:9222/json/list` 200 OK via Net.WebClient (21 targets summarized, first 40 lines; ad/extension/service-worker tabs). Muse.ai tab NOT present this pass — multi-model debate skipped (tab absent + standing rule: Robert decides; external sends gated). No tabs opened/closed, nothing posted.
+- REPORTED secrets sweep: high-risk patterns (`api_key|PRIVATE KEY|password\s*=`) 0 matches across ~562 files (bounded max_elapsed). No values copied. Tiers: Tier 1 core steady (live-verified); Tier 2 external gates only (Interception install, uinput/CGEvent, WASAPI, feed host URL); Tier 3 warm via IDEAS.md.
+- BLOCKED: push (ladder needs 2+ model unanimous pass; Muse.ai absent, no consensus obtained — needs Robert); Electron smoke + favicon/404 re-probe stay optional. Next: commit this HANDOFF locally (checks green, directive authorizes); push only after multi-model gate or Robert's word.
+
+# NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-down, Edge read-only, no build/push)
+
+## Loop 2026-12-22 — /loop 29m shell-down pass (REPORTED, no code changed)
+- REPORTED via file tools: VISION 11 pillars + 6 invariants map to present files; VERSION.md 0.1.114-alpha single-source; TODO/ROADMAP remaining are external gates only (Interception install admin+reboot, uinput/CGEvent stubs, WASAPI capture, feed host URL, admin service install). No new P0/P1 gaps; no code changed.
+- VERIFIED read-only: Edge CDP `:9222/json/list` 200 OK via web_fetch (7 targets: Omnifeed :3000, Copilot, sync dialog, blank, workers). Muse.ai tab NOT present this pass (prior id C77D49B4 absent; list not truncated) — multi-model debate skipped (tab absent + standing rule: Robert decides; external sends gated). No tabs opened/closed, nothing posted.
+- REPORTED secrets sweep: high-risk patterns (`api_key|password=|PRIVATE KEY`) 0 matches. No values copied.
+- BLOCKED (shell `windows_elevated setup_required`, no retry per runtime): git fetch/pull/sync, submodule update, cmake build, ctest, live Edge route crawl, telemetry probes, Muse.ai sweep, Electron smoke. No commits/pushes/deploys/sends (checks could not run + standing git rule).
+- Tiers: Tier 1 core steady (file presence); Tier 2 external gates only; Tier 3 warm via IDEAS.md, no build cycles.
+- Next: restore shell sandbox users, then git sync, build, ctest 3/3, live Edge crawl, telemetry probes, and gated commit/push of this HANDOFF.
+
 # NetMux Session Handoff - v0.1.114-alpha (loop 2026-12-22 /loop 29m shell-restored, checks green, route matrix live)
 
 ## Loop 2026-12-22 — /loop 29m shell-restored pass (VERIFIED live, docs only, no code changed)
